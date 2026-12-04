@@ -20,6 +20,40 @@ export type AICompletionRequest = {
     currentText: string;
     positionTitle: string;
     existingItems: string[];
+    /**
+     * The experience/project entry the field belongs to, taken from the editor's
+     * form so unsaved roles and bullets are included.
+     */
+    selectedItem?: AISelectedItem;
+};
+
+export type AISelectedItem = {
+    company?: string;
+    position?: string;
+    name?: string;
+    startDate?: string;
+    endDate?: string;
+    summary?: string;
+    current?: boolean;
+    bullets?: string[];
+};
+
+const selectedItemFields = ["company", "position", "name", "startDate", "endDate", "summary"] as const;
+
+const cleanSelectedItem = (value: unknown): AISelectedItem | undefined => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
+    const source = value as Record<string, unknown>;
+    const item: AISelectedItem = {};
+    for (const key of selectedItemFields) {
+        const cleaned = cleanText(source[key], key === "summary" ? 1200 : 160);
+        if (cleaned) item[key] = cleaned;
+    }
+    if (source.current === true) item.current = true;
+    const bullets = Array.isArray(source.bullets)
+        ? source.bullets.map((bullet) => cleanText(bullet, 500)).filter(Boolean).slice(0, 10)
+        : [];
+    if (bullets.length) item.bullets = bullets;
+    return Object.keys(item).length ? item : undefined;
 };
 
 const cleanText = (value: unknown, maxLength: number) =>
@@ -33,6 +67,7 @@ export const createAICompletionRequest = (data: {
     currentText?: unknown;
     positionTitle?: unknown;
     existingItems?: unknown[];
+    selectedItem?: unknown;
 }): AICompletionRequest => {
     if (!aiPromptIds.includes(data.promptId as AIPromptId)) {
         throw new Error("Unsupported AI prompt type");
@@ -51,5 +86,6 @@ export const createAICompletionRequest = (data: {
                   .filter(Boolean)
                   .slice(0, 30)
             : [],
+        selectedItem: cleanSelectedItem(data.selectedItem),
     };
 };

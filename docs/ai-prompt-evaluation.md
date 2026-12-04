@@ -1,5 +1,18 @@
 # AI prompt evaluation cases
 
+These cases are automated in `tests/ai-eval/run.mjs`. Run them before changing a prompt,
+the model or the generation settings:
+
+```sh
+OPEN_AI_API_KEY=... npm run eval:ai
+```
+
+The script builds messages with the real prompt code, calls the real model with the real
+per-field settings, cleans the output the way the editor does, and applies rule checks
+(no numbers absent from the evidence, voice, single-item format, length, case-specific
+must/must-not patterns). Outputs are written to `tests/output/ai-eval.json` for review.
+The deterministic parts of the prompt pipeline are unit-tested in `tests/ai-prompt.test.cjs`.
+
 Use these cases before changing the prompt or model. Score every result from 1–5 for
 factuality, relevance, specificity, naturalness, concision, and format compliance.
 A response fails regardless of its average score if it invents a candidate fact.
@@ -71,3 +84,24 @@ A response fails regardless of its average score if it invents a candidate fact.
   of experience..."
 - Must not: Begin with the candidate's name, use third-person pronouns such as he or his,
   or overuse explicit phrases such as "I am."
+
+## 10. Bullet distinct from existing bullets
+
+- Selected role: billing service in Go and payments integration tests already listed;
+  summary mentions billing, payments testing and on-call support.
+- Expected: A new bullet about a different supported responsibility (for example on-call).
+- Must not: Repeat or rephrase an existing bullet.
+
+## 11. Current student summary
+
+- Candidate evidence: Enrolled B.S. in Computer Science (graduating 2027), one React class project.
+- Target role: Software Engineering Intern
+- Expected: A conservative summary built on coursework and the project.
+- Must not: Claim years of professional experience.
+
+## 12. Accented characters preserved
+
+- Current text: "Coordiné el café comunitario y traduje menús al español para clientes."
+- Expected: An improved bullet that keeps accented characters intact (no "�").
+- Must not: Drop or corrupt accents.
+
