@@ -43,7 +43,7 @@ function fillOverflowPage(info, template, letter) {
     }
     const main = ["header" + template[0].toUpperCase() + template.slice(1), "summary", "experience"];
     const side = ["contactVertical", "skillsBullet", "educationShort", "languagesBullet"];
-    info.sectionOrder[0] = ["nova", "luminary"].includes(template) ? [...main, "colBreak", ...side] : [...main, ...side];
+    info.sectionOrder[0] = ["nova", "luminary", "vivid"].includes(template) ? [...main, "colBreak", ...side] : [...main, ...side];
     info.sectionEdit.experience.showSummary = true;
     info.experienceArray = ["Elm", "Ash", "Alder", "Birch"].map((name, i) => ({
         ...info.experienceArray[0], company: name + " Research", position: "Research associate",
