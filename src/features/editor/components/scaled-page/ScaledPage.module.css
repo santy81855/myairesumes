@@ -26,7 +26,15 @@
     position: relative;
 }
 
-.page view, .page text {
+/* Editor-only wrappers (drag/click-to-edit) sit between react-pdf views. Make them
+   transparent flex items so an overflowing page shrinks its sections like Yoga
+   does in the PDF (react-pdf forces flexShrink >= 1 and min size 0). */
+.page [data-pdf-wrapper] {
+    display: flex;
+    flex-direction: column;
+}
+
+.page view, .page text, .page [data-pdf-wrapper] {
     box-sizing: border-box;
     min-width: 0;
     min-height: 0;
@@ -40,4 +48,13 @@
     overflow-wrap: normal;
     word-break: normal;
 }
-.page text text { display: inline; }
+/* react-pdf puts each baseline at line top + ascent (all leading below the
+   glyphs); CSS splits the leading above and below. Shift every text box up by
+   half the leading. 1lh is its line height; the content height comes from
+   fonts.ts. `translate` moves the glyphs without changing layout and without
+   touching position/top/bottom set inline (e.g. absolutely placed initials). */
+.page text {
+    translate: 0 calc((var(--resume-font-content, 1.107421875) * 1em - 1lh) / 2);
+}
+
+.page text text { display: inline; translate: none; }

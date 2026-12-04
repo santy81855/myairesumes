@@ -1,14 +1,27 @@
 import { build } from "esbuild";
 import { chromium } from "playwright-core";
 import { createServer } from "node:http";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, mkdtemp } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 
 import textkitAliases from "../../src/lib/pdf/textkitAliases.js";
 
 const dir = "tests/pdf-fidelity";
-const out = dir + "/output";
+// Known differences: pages still too full after react-pdf squeezes the sections.
+// react-pdf re-lays some squeezed Text boxes into their shrunk height and drops
+// lines that no longer fit (textkit typesetter, sliceAtHeight); the editor draws
+// those lines cut off at the page edge instead. Content is lost in both, so the
+// product fix is an overflow warning in the editor. Remove a case once it passes.
+const KNOWN = new Set([
+    "resume-fresh-Times-Roman-overflow", "resume-fresh-Helvetica-overflow", "resume-fresh-Courier-overflow",
+    "resume-nexus-Times-Roman-overflow", "resume-nexus-Helvetica-overflow", "resume-nexus-Courier-overflow",
+    "resume-sharp-Helvetica-overflow", "resume-triumph-Helvetica-overflow",
+    "letter-basic-Helvetica-overflow", "letter-basic-Courier-overflow",
+    "letter-fresh-Helvetica-overflow", "letter-fresh-Courier-overflow",
+]);
+const out = process.env.FIDELITY_DOC ? await mkdtemp(path.join(tmpdir(), "resume-fidelity-")) : dir + "/output";
 await mkdir(out, {recursive: true});
 await build({
     entryPoints: [dir + "/harness.tsx"], outfile: out + "/bundle.js", bundle: true,
@@ -55,39 +68,73 @@ try {
     page.on("pageerror", e => console.error(e.message));
     page.on("console", msg => { if (msg.type() === "error") console.error(msg.text()); });
     await page.goto("http://127.0.0.1:" + server.address().port);
-    let passed = 0, total = 0, worstX = 0, worstY = 0;
-    for (const letter of [false,true]) {
-        for (const template of (letter ? ["basic","fresh"] : ["basic","fresh","impact","luminary","nexus","nova","sharp","triumph","velocity","vivid"])) {
-            for (const font of (letter ? ["Times-Roman"] : ["Times-Roman","Helvetica","Courier"])) {
-                const args = [template,font,letter];
-                const name = [letter ? "letter" : "resume",template,font].join("-");
-                total++;
-                const diffs = [];
-                await page.evaluate(args => window.prepare(...args), args);
-                for (const number of [1,2]) {
-                    const {editor,exported} = await page.evaluate(args => window.measure(...args), [...args,number]);
-                    let fail = false;
-                    for (let i=0; i<Math.max(editor.length,exported.length); i++) {
-                        const a = editor[i], b = exported[i];
-                        if (a && b && a.str === b.str) {
-                            const dx = Math.abs(a.x-b.x), dy = Math.abs(a.y-b.y);
-                            worstX = Math.max(worstX,dx); worstY = Math.max(worstY,dy);
-                            if (dx <= 1 && dy <= 1.5) continue;
-                        }
-                        fail = true;
-                        if (diffs.length < 4) diffs.push('  p'+number+' line '+(i+1)+' editor '+JSON.stringify(a)+' PDF '+JSON.stringify(b));
-                    }
-                    if (fail) {
-                        await page.locator("#root section section").first().screenshot({path: out+'/'+name+'-'+number+'-editor.png'});
-                        const png = await page.evaluate(n => window.raster(n),number);
-                        await writeFile(out+'/'+name+'-'+number+'-pdf.png',Buffer.from(png,"base64"));
-                    }
+    let passed = 0, total = 0, worstX = 0, worstY = 0, worstDrift = 0, worstLine = '', knownCount = 0;
+    const custom = process.env.FIDELITY_DOC && JSON.parse(await readFile(process.env.FIDELITY_DOC, "utf8"));
+    if (custom) await page.evaluate(doc => { window.customDoc = doc; }, custom);
+    const cases = [];
+    if (custom) {
+        cases.push([custom.information.template, custom.information.font, false, false]);
+    } else {
+        for (const template of ["basic","fresh","impact","luminary","nexus","nova","sharp","triumph","velocity","vivid"]) {
+            for (const font of ["Times-Roman","Helvetica","Courier"]) cases.push([template,font,false,false]);
+        }
+        const fonts = ["Times-Roman","Helvetica","Courier"];
+        for (const template of ["basic","fresh"]) for (const font of fonts) cases.push([template,font,true,false]);
+        // Every template and font also gets a page that overflows, where react-pdf squeezes sections.
+        for (const template of ["basic","fresh","impact","luminary","nexus","nova","sharp","triumph","velocity","vivid"]) {
+            for (const font of fonts) cases.push([template,font,false,true]);
+        }
+        for (const template of ["basic","fresh"]) for (const font of fonts) cases.push([template,font,true,true]);
+    }
+    for (const args of cases) {
+        const [template,font,letter,overflow] = args;
+        const name = [letter ? "letter" : "resume",template,font,overflow && "overflow"].filter(Boolean).join("-");
+        total++;
+        const diffs = [];
+        await page.evaluate(args => window.prepare(...args), args);
+        for (const number of (custom ? custom.information.sectionOrder.map((_, i) => i + 1) : [1,2])) {
+            const {editor,exported} = await page.evaluate(args => window.measure(...args), [...args,number]);
+            let fail = false;
+            const offsets = [];
+            for (let i=0; i<Math.max(editor.length,exported.length); i++) {
+                const a = editor[i], b = exported[i];
+                if (a && b && a.str === b.str) {
+                    const dx = Math.abs(a.x-b.x), dy = Math.abs(a.y-b.y);
+                    worstX = Math.max(worstX,dx); if (dy > worstY) worstLine = name+' p'+number+' '+JSON.stringify(a.str.slice(0,40)); worstY = Math.max(worstY,dy);
+                    offsets.push([b.y, a.y - b.y]);
+                    if (dx <= 1 && dy <= 1.5) continue;
                 }
-                if (!diffs.length) passed++;
-                console.log([diffs.length ? "FAIL" : "PASS",name].join(" "),diffs.join("\n"));
+                fail = true;
+                if (diffs.length < (Number(process.env.FIDELITY_MAX_DIFFS) || 4)) diffs.push('  p'+number+' line '+(i+1)+' editor '+JSON.stringify(a)+' PDF '+JSON.stringify(b));
+            }
+            // Drift: a per-box error accumulates down the page. Fit editor-minus-PDF
+            // offset against y; the fitted change from top to bottom must stay <= 1pt.
+            // Constant per-font baseline offsets don't trend, so they don't count.
+            if (offsets.length > 2) {
+                const n = offsets.length, my = offsets.reduce((s, o) => s + o[0], 0) / n,
+                    md = offsets.reduce((s, o) => s + o[1], 0) / n;
+                const sxx = offsets.reduce((s, o) => s + (o[0] - my) ** 2, 0);
+                const slope = sxx ? offsets.reduce((s, o) => s + (o[0] - my) * (o[1] - md), 0) / sxx : 0;
+                const ys = offsets.map(o => o[0]);
+                const drift = Math.abs(slope) * (Math.max(...ys) - Math.min(...ys));
+                worstDrift = Math.max(worstDrift, drift);
+                if (drift > 1) {
+                    fail = true;
+                    diffs.push('  p'+number+' drift '+drift.toFixed(3)+'pt from top to bottom of the page');
+                }
+            }
+            if (fail) {
+                await page.locator("#root section section").first().screenshot({path: out+'/'+name+'-'+number+'-editor.png'});
+                const png = await page.evaluate(n => window.raster(n),number);
+                await writeFile(out+'/'+name+'-'+number+'-pdf.png',Buffer.from(png,"base64"));
             }
         }
+        const known = KNOWN.has(name);
+        if (known && diffs.length) knownCount++;
+        if (!diffs.length || known) passed++;
+        if (known && !diffs.length) console.log("UNEXPECTED PASS", name, "- remove it from KNOWN");
+        else console.log([diffs.length ? (known ? "KNOWN" : "FAIL") : "PASS",name].join(" "),diffs.join("\n"));
     }
-    console.log(passed+'/'+total+' cases passed. Worst same-index matched line dx='+worstX.toFixed(3)+'pt dy='+worstY.toFixed(3)+'pt');
+    console.log((passed-knownCount)+'/'+total+' cases passed, '+knownCount+' known differences. Worst same-index matched line dx='+worstX.toFixed(3)+'pt dy='+worstY.toFixed(3)+'pt drift='+worstDrift.toFixed(3)+'pt'+(process.env.FIDELITY_MAX_DIFFS ? ' worst dy at '+worstLine : ''));
     process.exitCode = passed === total ? 0 : 1;
 } finally { await browser?.close(); server.close(); }

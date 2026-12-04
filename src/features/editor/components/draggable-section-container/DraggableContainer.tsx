@@ -162,6 +162,7 @@ const DraggableContainer = ({
                     : "transparent",
             }}
             ref={containerRef}
+            data-pdf-wrapper=""
             id={id}
             data-handler-id={handlerId}
         >
