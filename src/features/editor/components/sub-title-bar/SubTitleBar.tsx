@@ -4,6 +4,7 @@ import styles from "./SubTitleBar.module.css";
 import {
     downloadIcon,
     saveIcon,
+    renewIcon,
     orderIcon,
     trashIcon,
     editIcon,
@@ -14,6 +15,7 @@ import { useAppContext } from "@/app/providers";
 import { useEffect, useState } from "react";
 import { useParams, useRouter, permanentRedirect } from "next/navigation";
 import DownloadButton from "@/features/editor/components/download-button/DownloadButton";
+import HistoryDialog from "@/features/editor/components/history/HistoryDialog";
 import {
     updateResumeAction,
     updateCoverLetterAction,
@@ -40,6 +42,7 @@ const SubTitleBar = () => {
     } = useAppContext();
     const [currentDocument, setCurrentDocument] = useState<any>(null);
     const [currentTemplate, setCurrentTemplate] = useState<any>(null);
+    const [isHistoryOpen, setIsHistoryOpen] = useState(false);
     const [warningJob, setWarningJob] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(false);
     const router = useRouter();
@@ -266,6 +269,21 @@ const SubTitleBar = () => {
                             {!isReordering && <p>Reorder Mode</p>}
                             {isReordering && <p>Exit Reorder Mode</p>}
                         </button>
+                        <button
+                            title="version history"
+                            className={styles.iconContainer}
+                            onClick={() => setIsHistoryOpen(true)}
+                        >
+                            {renewIcon}
+                            <p>History</p>
+                        </button>
+                        {isHistoryOpen && (
+                            <HistoryDialog
+                                type={type}
+                                document={currentDocument}
+                                onClose={() => setIsHistoryOpen(false)}
+                            />
+                        )}
                         <form title="save" onSubmit={handleUpdate}>
                             <button
                                 type="submit"

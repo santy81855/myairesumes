@@ -8,6 +8,7 @@ import {
     initializeNewCoverLetter,
 } from "@/features/editor/lib/document";
 import { canUseTemplate } from "@/features/editor/lib/templateAccess";
+import { recordVersion } from "@/lib/versions";
 
 const UNKNOWN_ERROR = "An unknown error occurred. Please try again.";
 
@@ -443,6 +444,8 @@ export const updateResume = async (formData: any) => {
     if (!canUseTemplate(owner?.status, document.information?.template, savedTemplate)) {
         return { error: "That template is a premium template. Upgrade to use it." };
     }
+    // Keep the version being replaced in history (at most every 10 minutes).
+    await recordVersion({ userId: user.id, documentId: id, type: "resume", information: saved.information });
     // update the resume
     const updatedResume = await prisma.resume.update({
         where: {
@@ -489,6 +492,8 @@ export const updateCoverLetter = async (formData: any) => {
     if (!canUseTemplate(owner?.status, document.information?.template, savedTemplate)) {
         return { error: "That template is a premium template. Upgrade to use it." };
     }
+    // Keep the version being replaced in history (at most every 10 minutes).
+    await recordVersion({ userId: user.id, documentId: id, type: "coverLetter", information: saved.information });
     // update the cover letter
     const updatedCoverLetter = await prisma.coverLetter.update({
         where: {
@@ -600,6 +605,8 @@ export const deleteResume = async (id: string) => {
             error: "An unknown error occurred. Please try again.",
         };
     }
+    // Its history goes with it (versions are not linked to the document row).
+    await prisma.documentVersion.deleteMany({ where: { documentId: id, userId: user.id } }).catch(() => {});
     revalidateTag(updatedUser.id);
 
     return {
@@ -643,6 +650,8 @@ export const deleteCoverLetter = async (id: string) => {
             error: "An unknown error occurred. Please try again.",
         };
     }
+    // Its history goes with it (versions are not linked to the document row).
+    await prisma.documentVersion.deleteMany({ where: { documentId: id, userId: user.id } }).catch(() => {});
     revalidateTag(updatedUser.id);
 
     return {

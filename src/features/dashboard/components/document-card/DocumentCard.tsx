@@ -3,7 +3,10 @@ import ScaledPage from "@/features/editor/components/scaled-page/ScaledPage";
 import styles from "./DocumentCard.module.css";
 import { formatDateMonthDayYear } from "@/lib/date";
 import { motion, useReducedMotion } from "framer-motion";
-import { useState, useEffect } from "react";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { toast } from "react-toastify";
+import { duplicateDocument } from "@/features/editor/actions/versions";
 
 type DocumentCardProps = {
     doc: any;
@@ -14,6 +17,17 @@ type DocumentCardProps = {
 const DocumentCard = ({ templates, doc, type }: DocumentCardProps) => {
     const [hover, setHover] = useState(false);
     const reduceMotion = useReducedMotion();
+    const router = useRouter();
+    const [duplicating, setDuplicating] = useState(false);
+
+    const duplicate = async () => {
+        setDuplicating(true);
+        const result = await duplicateDocument(type, doc.id);
+        setDuplicating(false);
+        if (result.error) { toast.error(result.error); return; }
+        toast.success(`Created “Copy of ${doc.information.documentName}” in ${type === "resume" ? "Resumes" : "Cover Letters"}.`);
+        router.refresh();
+    };
 
     const timeAgo = (timestamp: string) => {
         const currentDate = new Date();
@@ -88,6 +102,15 @@ const DocumentCard = ({ templates, doc, type }: DocumentCardProps) => {
                 >
                     Edit
                 </a>
+                <button
+                    type="button"
+                    className={styles.option}
+                    title={`Duplicate this ${type === "resume" ? "resume" : "cover letter"}`}
+                    onClick={duplicate}
+                    disabled={duplicating}
+                >
+                    {duplicating ? "Duplicating…" : "Duplicate"}
+                </button>
                 <p
                     title={formatDateMonthDayYear(doc.updatedAt)}
                     className={styles.date}
