@@ -9,11 +9,13 @@ import {
     sectionIcon,
     backIcon,
     questionMarkIcon,
+    jobIcon,
 } from "@/components/icons/iconSVG";
 import ExpandedMenu from "../expanded-menu/ExpandedMenu";
 import TemplateMenu from "../template-menu/TemplateMenu";
 import StyleMenu from "../style-menu/StyleMenu";
 import SectionMenu from "../section-menu/SectionMenu";
+import JobMenu from "../job-menu/JobMenu";
 import { useAppContext } from "@/app/providers";
 import { useParams, useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -32,6 +34,8 @@ const Menu = ({ user }: MenuProps) => {
     const [isTemplateOpen, setIsTemplateOpen] = useState(false);
     const [isStyleOpen, setIsStyleOpen] = useState(false);
     const [isSectionOpen, setIsSectionOpen] = useState(false);
+    const [isJobOpen, setIsJobOpen] = useState(false);
+    const isResume = params.slug[0] === "resume";
 
     useEffect(() => {
         setDocument(documentArray.find((document) => document.id === id));
@@ -41,6 +45,7 @@ const Menu = ({ user }: MenuProps) => {
         setIsTemplateOpen(!isTemplateOpen);
         setIsStyleOpen(false);
         setIsSectionOpen(false);
+        setIsJobOpen(false);
         // get the search bar to focus if we are opening teh template
         // const searchBar = window.document.getElementById("templateSeachBar");
         // if (searchBar && !isTemplateOpen) {
@@ -56,12 +61,21 @@ const Menu = ({ user }: MenuProps) => {
         setIsStyleOpen(!isStyleOpen);
         setIsTemplateOpen(false);
         setIsSectionOpen(false);
+        setIsJobOpen(false);
     };
 
     const toggleSection = () => {
         setIsSectionOpen(!isSectionOpen);
         setIsTemplateOpen(false);
         setIsStyleOpen(false);
+        setIsJobOpen(false);
+    };
+
+    const toggleJob = () => {
+        setIsJobOpen(!isJobOpen);
+        setIsTemplateOpen(false);
+        setIsStyleOpen(false);
+        setIsSectionOpen(false);
     };
 
     const handleClickTutorial = () => {
@@ -69,6 +83,7 @@ const Menu = ({ user }: MenuProps) => {
         setIsTemplateOpen(false);
         setIsStyleOpen(false);
         setIsSectionOpen(false);
+        setIsJobOpen(false);
         // add the tutorial slug to the url
         router.push(path + "/tutorial");
     };
@@ -132,6 +147,26 @@ const Menu = ({ user }: MenuProps) => {
                     </div>
                     <p className={styles.staticItemName}>Styles</p>
                 </section>
+                {isResume && (
+                    <section
+                        className={styles.staticMenuItem}
+                        title="job match"
+                        style={
+                            isJobOpen
+                                ? {
+                                      backgroundColor:
+                                          "rgb(var(--editor-side-menu-background-rgb))",
+                                  }
+                                : {}
+                        }
+                        onClick={() => toggleJob()}
+                    >
+                        <div className={styles.staticIconContainer}>
+                            {jobIcon}
+                        </div>
+                        <p className={styles.staticItemName}>Job</p>
+                    </section>
+                )}
                 {!path.includes("tutorial") && (
                     <section
                         onClick={handleClickTutorial}
@@ -173,6 +208,11 @@ const Menu = ({ user }: MenuProps) => {
                     <ExpandedMenu state={isStyleOpen} setState={setIsStyleOpen}>
                         <StyleMenu document={document} />
                     </ExpandedMenu>
+                    {isResume && (
+                        <ExpandedMenu state={isJobOpen} setState={setIsJobOpen}>
+                            <JobMenu document={document} />
+                        </ExpandedMenu>
+                    )}
                 </>
             )}
         </>
