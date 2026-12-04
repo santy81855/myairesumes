@@ -39,6 +39,28 @@ const contactItems = (data: Data) => {
 
 const small = (data: Data, ratio = 1) => ({ ...data.styles.small, fontSize: data.fontSize * 0.8 * ratio });
 
+/**
+ * A thin line. In the PDF it is a filled box. On screen the box only reserves the space
+ * (so the layout still matches the PDF) and a child paints it at least one screen pixel
+ * thick: a box under a pixel tall can round to nothing, most often in small previews.
+ */
+const Rule = ({ data, style, color, thickness, vertical = false }: { data: Data; style?: Record<string, any>; color: string; thickness: number; vertical?: boolean }) => {
+    const size = vertical ? { width: thickness } : { height: thickness };
+    if (data.isDownload) return <View style={{ ...style, ...size, backgroundColor: color }} />;
+    // ScaledPage sets --page-scale; 1px / scale is one screen pixel on the page (1.1 leaves room
+    // for the browser rounding sizes down to 1/64 px).
+    const paint = `max(${thickness}px, calc(1.1px / var(--page-scale, 1)))`;
+    return (
+        <View data-rule={vertical ? "vertical" : "horizontal"} style={{ ...style, ...size }}>
+            <View
+                style={vertical
+                    ? { position: "absolute", top: 0, bottom: 0, left: 0, width: paint, backgroundColor: color }
+                    : { position: "absolute", left: 0, right: 0, top: 0, height: paint, backgroundColor: color }}
+            />
+        </View>
+    );
+};
+
 // ---------- titles ----------
 
 export const newTemplateTitle = (data: Data & { title: string }) => {
@@ -88,7 +110,7 @@ export const newTemplateTitle = (data: Data & { title: string }) => {
             return (
                 <View style={{ ...styles.width100, display: "flex", flexDirection: "row", alignItems: "center", gap: fontSize / 2 }}>
                     <Text style={{ ...styles.small, ...styles.bold, ...styles.uppercase, fontSize: fontSize * 0.8, color: accent(data) }}>{title}</Text>
-                    <View style={{ flexGrow: 1, height: Math.max(0.5, fontSize / 20), backgroundColor: accent(data) }} />
+                    <Rule data={data} style={{ flexGrow: 1 }} thickness={Math.max(0.5, fontSize / 20)} color={accent(data)} />
                 </View>
             );
         default:
@@ -97,11 +119,11 @@ export const newTemplateTitle = (data: Data & { title: string }) => {
 };
 
 const DoubleRule = ({ data }: { data: Data }) => {
-    const line = { width: "100%", height: Math.max(0.5, data.fontSize / 24), backgroundColor: textColor(data) };
+    const line = { data, style: { width: "100%" }, thickness: Math.max(0.5, data.fontSize / 24), color: textColor(data) };
     return (
         <View style={{ width: "100%", display: "flex", flexDirection: "column", gap: data.fontSize / 6 }}>
-            <View style={line} />
-            <View style={line} />
+            <Rule {...line} />
+            <Rule {...line} />
         </View>
     );
 };
@@ -139,7 +161,7 @@ export const newTemplateHeaders = (data: Data) => {
                             ))}
                         </View>
                     </View>
-                    <View style={{ width: "100%", height: Math.max(0.5, fontSize / 16), backgroundColor: textColor(data) }} />
+                    <Rule data={data} style={{ width: "100%" }} thickness={Math.max(0.5, fontSize / 16)} color={textColor(data)} />
                 </View>
             ),
         },
@@ -233,7 +255,8 @@ const TimelineList = ({ data, entries }: { data: Data; entries: TimelineEntry[] 
     const dotTop = Math.round(fontSize * 0.25);
     const lineWidth = Math.max(1, fontSize / 10);
     const lineLeft = (columns.rail - lineWidth) / 2;
-    const line = { position: "absolute" as const, left: lineLeft, width: lineWidth, backgroundColor: accent(data), opacity: 0.45 };
+    const line = { position: "absolute" as const, left: lineLeft, opacity: 0.45 };
+    const rail = (style: Record<string, any>) => <Rule data={data} vertical thickness={lineWidth} color={accent(data)} style={{ ...line, ...style }} />;
     return (
         <View style={data.styles.arrayContainer}>
             {entries.map((entry, index) => (
@@ -243,8 +266,8 @@ const TimelineList = ({ data, entries }: { data: Data; entries: TimelineEntry[] 
                         {entry.start ? <Text style={{ ...small(data, 0.9), ...data.styles.textRight, opacity: 0.7 }}>{entry.start}</Text> : null}
                     </View>
                     <View style={{ width: columns.rail, position: "relative" }}>
-                        {index > 0 && <View style={{ ...line, top: 0, height: dotTop + dot / 2 }} />}
-                        {index < entries.length - 1 && <View style={{ ...line, top: dotTop + dot / 2, bottom: 0 }} />}
+                        {index > 0 && rail({ top: 0, height: dotTop + dot / 2 })}
+                        {index < entries.length - 1 && rail({ top: dotTop + dot / 2, bottom: 0 })}
                         <View style={{ position: "absolute", top: dotTop, left: (columns.rail - dot) / 2, width: dot, height: dot, borderRadius: dot / 2, backgroundColor: accent(data) }} />
                     </View>
                     <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 0, display: "flex", flexDirection: "column", gap: fontSize / 4, paddingBottom: index < entries.length - 1 ? fontSize : 0 }}>

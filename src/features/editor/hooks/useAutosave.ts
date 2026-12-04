@@ -28,6 +28,7 @@ export const useAutosave = ({
     save: SaveFunction;
 }) => {
     const [status, setStatus] = useState<SaveStatus>({ state: "saved", savedAt: baseUpdatedAt });
+    const statusRef = useRef<SaveStatus>(status);
     const saverRef = useRef<ReturnType<typeof createAutosaver> | null>(null);
     const saveRef = useRef(save);
     saveRef.current = save;
@@ -40,7 +41,7 @@ export const useAutosave = ({
         const saver = createAutosaver({
             savedHash,
             baseUpdatedAt,
-            onStatus: setStatus,
+            onStatus: (next) => { statusRef.current = next; setStatus(next); },
             onSaved: ({ updatedAt, hash }) => writeSync(id, { savedHash: hash, serverUpdatedAt: updatedAt }),
             // Keep any pending draft record; only the baseline changes.
             onBaseline: (hash) => writeSync(id, { ...readSync(id), savedHash: hash, serverUpdatedAt: baseUpdatedAt }),
@@ -91,7 +92,11 @@ export const useAutosave = ({
 
     return {
         status,
-        saveNow: () => saverRef.current?.flush() ?? Promise.resolve(),
+        /** Save now; resolves with the outcome (saved, error, conflict...). */
+        saveNow: async (): Promise<SaveStatus> => {
+            await saverRef.current?.flush();
+            return statusRef.current;
+        },
         /** After a conflict: save this version over the other one. */
         keepMine: () => saverRef.current?.overwrite() ?? Promise.resolve(),
     };

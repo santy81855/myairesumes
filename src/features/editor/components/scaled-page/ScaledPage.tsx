@@ -29,7 +29,7 @@ export default function ScaledPage({ children, onLayout }: { children: ReactNode
     }, [scale]);
     return (
         <div ref={container} className={styles.container}>
-            <div className={styles.page} data-scaled-page="" style={{ transform: `scale(${scale})` }}>
+            <div className={styles.page} data-scaled-page="" style={{ transform: `scale(${scale})`, ["--page-scale" as any]: scale || 1 }}>
                 {children}
             </div>
         </div>
