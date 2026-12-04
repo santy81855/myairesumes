@@ -73,7 +73,8 @@ const cases = [
       info: { experienceArray: [role("Café Luna", "Coordinador")] }, selected: 0, must: [/[éñ]/] },
 ];
 
-const numberWords = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
+// "one" is left out: idioms such as "day one" or "one of" are not numeric claims.
+const numberWords = { two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10 };
 const numbersIn = (text) => new Set([
     ...(text.match(/\d+(?:\.\d+)?/g) ?? []),
     ...Object.entries(numberWords).filter(([word]) => new RegExp(`\\b${word}\\b`, "i").test(text)).map(([, n]) => String(n)),

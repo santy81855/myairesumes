@@ -134,3 +134,12 @@ test("readTextStream decodes a multi-byte character split across chunks", async 
     assert.equal(text, "Café – résumé");
     assert.equal(full, text);
 });
+
+test("prompts forbid invented outcomes and benefit clauses", () => {
+    const system = buildAIMessages(request({}), context)[0].content;
+    assert.match(system, /outcome, benefit, or purpose/i);
+    const bullet = userMessage(request({}));
+    assert.match(bullet, /end with what was done/i);
+    const body = userMessage(request({ promptId: "body", desiredWords: 250 }));
+    assert.match(body, /effect of the candidate's work/i);
+});
