@@ -6,7 +6,23 @@ import { validateRequest } from "@/features/authentication/lib/auth";
 import {
     initializeNewResume,
     initializeNewCoverLetter,
-} from "@/features/editor";
+} from "@/features/editor/lib/document";
+import { canUseTemplate } from "@/features/editor/lib/templateAccess";
+
+const UNKNOWN_ERROR = "An unknown error occurred. Please try again.";
+
+/** Fields of a job the client may change. */
+const pickJobFields = (data: any) => {
+    const allowed = ["companyName", "jobName", "color", "hasApplied", "information"];
+    return Object.fromEntries(Object.entries(data ?? {}).filter(([key]) => allowed.includes(key)));
+};
+
+/** The job with this id if the user owns it; throws otherwise. */
+const ownedJob = async (id: unknown, userId: string) => {
+    const job = typeof id === "string" ? await prisma.job.findFirst({ where: { id, userId } }) : null;
+    if (!job) throw new Error("Job not found");
+    return job;
+};
 
 export const createJobCoverLetter = async (jobObject: any) => {
     "use server";
@@ -17,6 +33,7 @@ export const createJobCoverLetter = async (jobObject: any) => {
             return redirect("/sign-in");
         }
 
+        jobObject = await ownedJob(jobObject?.id, user.id);
         const coverLetterInformation = initializeNewCoverLetter(
             user,
             user.firstName + "-" + user.lastName + "-CoverLetter",
@@ -31,7 +48,7 @@ export const createJobCoverLetter = async (jobObject: any) => {
             data: {
                 information: {
                     ...coverLetterInformation,
-                    jobDescription: jobObject.information.jobDescription,
+                    jobDescription: (jobObject.information as any)?.jobDescription ?? "",
                 },
                 userId: user.id,
                 jobId: jobObject.id,
@@ -68,6 +85,7 @@ export const createJobResume = async (jobObject: any) => {
             return redirect("/sign-in");
         }
 
+        jobObject = await ownedJob(jobObject?.id, user.id);
         // get the current user
         const currentUser = await prisma.user.findUnique({
             where: {
@@ -90,7 +108,7 @@ export const createJobResume = async (jobObject: any) => {
             data: {
                 information: {
                     ...resumeInformation,
-                    jobDescription: jobObject.information.jobDescription,
+                    jobDescription: (jobObject.information as any)?.jobDescription ?? "",
                 },
                 userId: user.id,
                 jobId: jobObject.id,
@@ -336,6 +354,8 @@ export const updateJob = async (jobId: string, data: any) => {
         if (!user) {
             return redirect("/sign-in");
         }
+        await ownedJob(jobId, user.id);
+        data = pickJobFields(data);
         // update the job
         await prisma.job.update({
             where: {
@@ -408,6 +428,15 @@ export const updateResume = async (formData: any) => {
     // get the formData information
     const document = JSON.parse(formData.get("document"));
     const id = document.id;
+    const [saved, owner] = await Promise.all([
+        prisma.resume.findFirst({ where: { id, userId: user.id } }),
+        prisma.user.findUnique({ where: { id: user.id }, select: { status: true } }),
+    ]);
+    if (!saved) return { error: UNKNOWN_ERROR };
+    const savedTemplate = (saved.information as any)?.template;
+    if (!canUseTemplate(owner?.status, document.information?.template, savedTemplate)) {
+        return { error: "That template is a premium template. Upgrade to use it." };
+    }
     // update the resume
     const updatedResume = await prisma.resume.update({
         where: {
@@ -438,6 +467,15 @@ export const updateCoverLetter = async (formData: any) => {
     // get the formData information
     const document = JSON.parse(formData.get("document"));
     const id = document.id;
+    const [saved, owner] = await Promise.all([
+        prisma.coverLetter.findFirst({ where: { id, userId: user.id } }),
+        prisma.user.findUnique({ where: { id: user.id }, select: { status: true } }),
+    ]);
+    if (!saved) return { error: UNKNOWN_ERROR };
+    const savedTemplate = (saved.information as any)?.template;
+    if (!canUseTemplate(owner?.status, document.information?.template, savedTemplate)) {
+        return { error: "That template is a premium template. Upgrade to use it." };
+    }
     // update the cover letter
     const updatedCoverLetter = await prisma.coverLetter.update({
         where: {
@@ -468,6 +506,7 @@ export const deleteJob = async (id: string) => {
             return redirect("/sign-in");
         }
 
+        await ownedJob(id, user.id);
         // delete the job
         const deletedJob = await prisma.job.delete({
             where: {
@@ -518,6 +557,8 @@ export const deleteResume = async (id: string) => {
     if (!user) {
         return redirect("/sign-in");
     }
+    const owned = await prisma.resume.findFirst({ where: { id, userId: user.id } });
+    if (!owned) return { error: UNKNOWN_ERROR };
     // get the user
     const updatedUser = await prisma.user.update({
         where: {
@@ -559,6 +600,8 @@ export const deleteCoverLetter = async (id: string) => {
     if (!user) {
         return redirect("/sign-in");
     }
+    const owned = await prisma.coverLetter.findFirst({ where: { id, userId: user.id } });
+    if (!owned) return { error: UNKNOWN_ERROR };
     // get the user
     const updatedUser = await prisma.user.update({
         where: {
@@ -597,12 +640,15 @@ export const isLastJobDocument = async (id: string, type: string) => {
     "use server";
 
     try {
+        const { user } = await validateRequest();
+        if (!user) return null;
         let job = null;
         // if the type is resume then get the resume with the given id, and include the job that the resume is associated with
         if (type === "resume") {
-            const resume = await prisma.resume.findUnique({
+            const resume = await prisma.resume.findFirst({
                 where: {
                     id: id,
+                    userId: user.id,
                 },
                 include: {
                     job: {
@@ -615,9 +661,10 @@ export const isLastJobDocument = async (id: string, type: string) => {
             });
             job = resume?.job || null;
         } else {
-            const coverLetter = await prisma.coverLetter.findUnique({
+            const coverLetter = await prisma.coverLetter.findFirst({
                 where: {
                     id: id,
+                    userId: user.id,
                 },
                 include: {
                     job: {

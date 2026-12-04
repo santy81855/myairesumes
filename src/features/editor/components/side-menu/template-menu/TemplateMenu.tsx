@@ -1,4 +1,5 @@
 "use client";
+import { isFreeTemplate } from "@/features/editor/lib/templateAccess";
 import ScaledPage from "@/features/editor/components/scaled-page/ScaledPage";
 import styles from "./TemplateMenu.module.css";
 import {
@@ -113,11 +114,7 @@ const TemplateMenu = ({ document, user }: TemplateMenuProps) => {
         if (!currentDocument) return;
         if (currentDocument.information.template === template.key) return;
         if (
-            user?.status === "free" &&
-            template.name.toLowerCase() !== "basic" &&
-            template.name.toLowerCase() !== "velocity" &&
-            template.name.toLowerCase() !== "triumph" &&
-            template.name.toLowerCase() !== "sharp"
+            user?.status === "free" && !isFreeTemplate(template.name)
         ) {
             return;
         }
@@ -251,22 +248,13 @@ const TemplateMenu = ({ document, user }: TemplateMenuProps) => {
                             onMouseEnter={() => setHoverIndex(index + 1)}
                             onMouseLeave={() => setHoverIndex(-1)}
                             style={
-                                user?.status === "free" &&
-                                template.name.toLowerCase() !== "basic" &&
-                                template.name.toLowerCase() !== "velocity" &&
-                                template.name.toLowerCase() !== "triumph" &&
-                                template.name.toLowerCase() !== "sharp"
+                                user?.status === "free" && !isFreeTemplate(template.name)
                                     ? { opacity: 0.5, cursor: "default" }
                                     : {}
                             }
                         >
                             <motion.div className={styles.templatePreview}>
-                                {user?.status === "free" &&
-                                    template.name.toLowerCase() !== "basic" &&
-                                    template.name.toLowerCase() !==
-                                        "velocity" &&
-                                    template.name.toLowerCase() !== "triumph" &&
-                                    template.name.toLowerCase() !== "sharp" &&
+                                {user?.status === "free" && !isFreeTemplate(template.name) &&
                                     lockIcon}
                                 <ScaledPage>{template.component}</ScaledPage>
                                 {hoverIndex === index + 1 && (

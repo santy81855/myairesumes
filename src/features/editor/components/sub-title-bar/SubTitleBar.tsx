@@ -107,7 +107,7 @@ const SubTitleBar = () => {
                 ? await updateResumeAction(formData)
                 : await updateCoverLetterAction(formData);
         if (response.error) {
-            toast.error("Error saving currentDocument.");
+            toast.error(response.error);
             setIsDocumentLoading(false);
         } else {
             toast.success("Document saved successfully.");

@@ -1,4 +1,6 @@
 import OpenAI from "openai";
+import { createHash } from "node:crypto";
+import { aiRateLimits, checkRateLimit, formatWait } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { validateRequest } from "@/features/authentication/lib/auth";
 import {
@@ -16,8 +18,11 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const errorResponse = (message: string, status: number) =>
-    Response.json({ error: message }, { status });
+const errorResponse = (message: string, status: number, headers?: HeadersInit) =>
+    Response.json({ error: message }, { status, headers });
+
+/** Largest accepted request body. Real requests are a few KB; this stops cost abuse. */
+const MAX_BODY_BYTES = 32_000;
 
 export async function POST(request: Request) {
     try {
@@ -28,7 +33,16 @@ export async function POST(request: Request) {
             return errorResponse("AI service is not configured", 503);
         }
 
-        const body = await request.json();
+        const raw = await request.text();
+        if (new TextEncoder().encode(raw).length > MAX_BODY_BYTES) {
+            return errorResponse("That text is too long for the AI to work with. Shorten it and try again.", 413);
+        }
+        let body: any;
+        try {
+            body = JSON.parse(raw);
+        } catch {
+            return errorResponse("Invalid AI request", 400);
+        }
         if (!body || !aiPromptIds.includes(body.promptId as AIPromptId)) {
             return errorResponse("Invalid AI request", 400);
         }
@@ -71,6 +85,18 @@ export async function POST(request: Request) {
             return errorResponse("Document not found", 404);
         }
 
+        const limits = aiRateLimits(user.id, currentUser.status);
+        const rate = await checkRateLimit(limits);
+        if (!rate.ok) {
+            const wait = formatWait(rate.retryAfterSeconds);
+            const daily = rate.key === limits[1].key;
+            const message = daily
+                ? `You've used all ${rate.limit} AI generations for today. Try again in ${wait}${currentUser.status === "free" ? ", or upgrade to Pro for more" : ""}.`
+                : `You're using AI writing very quickly. Try again in ${wait}.`;
+            return errorResponse(message, 429, { "Retry-After": String(rate.retryAfterSeconds) });
+        }
+        const remainingToday = rate.remaining[limits[1].key];
+
         const messages = buildAIMessages(completionRequest, {
             documentType: resume ? "resume" : "coverLetter",
             information: document.information as Record<string, any>,
@@ -86,6 +112,8 @@ export async function POST(request: Request) {
             temperature: settings.temperature,
             max_tokens: settings.maxTokens,
             stream: true,
+            // A stable, anonymous id lets OpenAI's abuse monitoring attribute requests.
+            user: createHash("sha256").update(user.id).digest("hex").slice(0, 32),
         });
 
         const encoder = new TextEncoder();
@@ -108,6 +136,7 @@ export async function POST(request: Request) {
             headers: {
                 "Content-Type": "text/plain; charset=utf-8",
                 "Cache-Control": "no-store",
+                "X-AI-Remaining": String(remainingToday),
             },
         });
     } catch (error) {

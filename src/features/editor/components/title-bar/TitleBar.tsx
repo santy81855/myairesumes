@@ -59,11 +59,18 @@ const TitleBar = () => {
                 type === "resume"
                     ? await updateResumeAction(formData)
                     : await updateCoverLetterAction(formData);
+            if (response && "error" in response && response.error) {
+                throw new Error(response.error);
+            }
             toast.success("Document name updated successfully.");
             setIsEditing(false);
             setIsDocumentLoading(false);
         } catch (error) {
-            toast.error("Error updating document name.");
+            toast.error(
+                error instanceof Error && error.message
+                    ? error.message
+                    : "Error updating document name."
+            );
             setIsEditing(false);
             setIsDocumentLoading(false);
         }

@@ -1,10 +1,9 @@
+import { getResume, getCoverLetter } from "@/lib/data";
 import styles from "./page.module.css";
 import { validateRequest } from "@/features/authentication/lib/auth";
 import { redirect } from "next/navigation";
 import {
     DocumentContainer,
-    getResume,
-    getCoverLetter,
     PageUtilBar,
     LastSavedDisplay,
 } from "@/features/editor";
