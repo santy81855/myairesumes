@@ -70,6 +70,9 @@ export async function checkRateLimit(limits: RateLimit[], now = Date.now()): Pro
 }
 
 /** Limits for AI writing: a short burst limit and a daily quota that depends on the plan. */
+/** Thumbs up/down on AI output: generous, but bounded. */
+export const aiFeedbackRateLimits = (userId: string): RateLimit[] => [{ key: `ai-feedback:${userId}`, limit: 60, windowMs: HOUR }];
+
 export const aiRateLimits = (userId: string, status: string | null | undefined): RateLimit[] => [
     { key: `ai:minute:${userId}`, limit: 8, windowMs: MINUTE },
     { key: `ai:day:${userId}`, limit: status === "free" ? 30 : 300, windowMs: DAY },
