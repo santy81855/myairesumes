@@ -1,4 +1,5 @@
 "use client";
+import ScaledPage from "@/features/editor/components/scaled-page/ScaledPage";
 import styles from "./DocumentContainer.module.css";
 import { useEffect, useState } from "react";
 import { useAppContext } from "@/app/providers";
@@ -101,7 +102,7 @@ const DocumentContainer = ({ document, type }: DocumentContainerProps) => {
                     )}
                     {currentDocument && (
                         <DndProvider backend={HTML5Backend}>
-                            {currentTemplate}
+                            <ScaledPage>{currentTemplate}</ScaledPage>
                         </DndProvider>
                     )}
                 </section>

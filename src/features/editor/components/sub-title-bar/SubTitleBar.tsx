@@ -1,4 +1,5 @@
 "use client";
+import { registerPdfFonts } from "../../lib/fonts";
 import styles from "./SubTitleBar.module.css";
 import {
     downloadIcon,
@@ -58,6 +59,7 @@ const SubTitleBar = () => {
             (currentDocument) => currentDocument.id === params.slug[1]
         );
         if (!doc) return;
+        registerPdfFonts();
         // Update the current document only if it's not already set
         if (
             currentDocument &&

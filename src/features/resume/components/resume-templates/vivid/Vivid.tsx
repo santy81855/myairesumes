@@ -1,15 +1,7 @@
 "use client";
-import { useAppContext } from "@/app/providers";
-import { useState, useEffect, useLayoutEffect, useRef } from "react";
-import {
-    Page,
-    Text,
-    View,
-    Document,
-    StyleSheet,
-    Font,
-} from "@react-pdf/renderer";
-import { DraggableContainer, updateDocumentArray } from "@/features/editor";
+import { useRef } from "react";
+import { Page, View, Document, StyleSheet } from "@react-pdf/renderer";
+import { DraggableContainer } from "@/features/editor";
 import { Section } from "@/features/resume";
 import SectionContainerEditor from "../../section-container-editor/SectionContainerEditor";
 
@@ -22,183 +14,66 @@ type BasicProps = {
 
 const Vivid = ({ document, isEditor, isDownload, isPreview }: BasicProps) => {
     const templateRef = useRef(null);
-    const [fontSize, setFontSize] = useState(
-        document.information.style.baseFontSize
-    );
-    const [margin, setMargin] = useState(
-        document.information.style.baseMarginSize
-    );
-    const [sectionGap, setSectionGap] = useState(
-        document.information.style.baseSectionGap
-    );
-
-    useEffect(() => {
-        if (isDownload) return;
-        const template = templateRef.current as unknown as HTMLElement;
-        if (!template) return;
-        const { width, height } = template.getBoundingClientRect();
-        let size = document.information.style.baseFontSize * (width / 610);
-        setFontSize(size);
-        let newMargin =
-            document.information.style.baseMarginSize * (width / 610);
-        setMargin(newMargin);
-        let newSectionGap =
-            document.information.style.baseSectionGap * (width / 610);
-        setSectionGap(newSectionGap);
-
-        // handle the text scaling
-        function handleResize() {
-            if (isDownload) return;
-            const template = templateRef.current as unknown as HTMLElement;
-            if (!template) return;
-            const { width, height } = template.getBoundingClientRect();
-            let size = document.information.style.baseFontSize * (width / 610);
-            setFontSize(size);
-            let newMargin =
-                document.information.style.baseMarginSize * (width / 610);
-            setMargin(newMargin);
-            let newSectionGap =
-                document.information.style.baseSectionGap * (width / 610);
-            setSectionGap(newSectionGap);
-        }
-
-        window.addEventListener("resize", handleResize);
-
-        return () => window.removeEventListener("resize", handleResize);
-    }, [document]);
-
-    const checkoverflow = () => {
-        if (!templateRef.current) return;
-        const content = templateRef.current as unknown as HTMLElement;
-        // check if it is overflowing by more than like 2 pixels
-        if (content.scrollHeight - content.clientHeight > 2) {
-            const bigRect = content.getBoundingClientRect();
-
-            const children = content.children;
-            for (let i = 0; i < children.length; i++) {
-                const child = children[i];
-                const childRect = child.getBoundingClientRect();
-
-                if (childRect.bottom > bigRect.bottom) {
-                    console.log("overflow in child: ");
-                    console.log(child);
-                }
-            }
-        }
-    };
-
-    // Create pdfStyles
-    const pdfStyles = isDownload
-        ? StyleSheet.create({
-              page: { width: "100%", height: "100%" },
-              pageContainer: {
-                  width: "100%",
-                  height: "100%",
-                  display: "flex",
-                  flexDirection: "row",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  overflow: "hidden",
-              },
-              extraPageContainer: {
-                  backgroundColor: "white",
-                  width: "100%",
-                  height: "100%",
-                  paddingLeft: document.information.style.baseMarginSize,
-                  paddingRight: document.information.style.baseMarginSize,
-                  paddingTop: document.information.style.baseMarginSize,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "flex-start",
-                  alignItems: "center",
-                  gap: document.information.style.baseSectionGap,
-                  overflow: "hidden",
-              },
-              pageContainerLeft: {
-                  backgroundColor: "white",
-                  width: "70%",
-                  height: "100%",
-                  paddingLeft: document.information.style.baseMarginSize,
-                  paddingTop: document.information.style.baseMarginSize,
-                  paddingRight: document.information.style.baseFontSize,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "flex-start",
-                  alignItems: "center",
-                  gap: document.information.style.baseSectionGap,
-                  overflow: "hidden",
-              },
-              pageContainerRight: {
-                  backgroundColor:
-                      document.information.style.accentBackgroundColor,
-                  width: "30%",
-                  height: "100%",
-                  paddingLeft: fontSize,
-                  paddingRight: document.information.style.baseMarginSize,
-                  paddingTop: document.information.style.baseMarginSize,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "flex-start",
-                  alignItems: "center",
-                  gap: document.information.style.baseSectionGap,
-                  overflow: "hidden",
-              },
-          })
-        : StyleSheet.create({
-              page: { width: "100%", height: "100%" },
-              pageContainer: {
-                  width: "100%",
-                  height: "100%",
-                  display: "flex",
-                  flexDirection: "row",
-                  justifyContent: "center",
-                  alignItems: "center",
-                  overflow: "hidden",
-              },
-              extraPageContainer: {
-                  backgroundColor: "white",
-                  width: "100%",
-                  height: "100%",
-                  paddingLeft: margin,
-                  paddingRight: margin,
-                  paddingTop: margin,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "flex-start",
-                  alignItems: "center",
-                  gap: sectionGap,
-                  overflow: "hidden",
-              },
-              pageContainerLeft: {
-                  backgroundColor: "white",
-                  width: "70%",
-                  height: "100%",
-                  paddingLeft: margin,
-                  paddingTop: margin,
-                  paddingRight: fontSize,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "flex-start",
-                  alignItems: "center",
-                  gap: sectionGap,
-                  overflow: "hidden",
-              },
-              pageContainerRight: {
-                  backgroundColor:
-                      document.information.style.accentBackgroundColor,
-                  width: "30%",
-                  height: "100%",
-                  paddingLeft: fontSize,
-                  paddingRight: margin,
-                  paddingTop: margin,
-                  display: "flex",
-                  flexDirection: "column",
-                  justifyContent: "flex-start",
-                  alignItems: "center",
-                  gap: sectionGap,
-                  overflow: "hidden",
-              },
-          });
+    const {
+        baseMarginSize: margin,
+        baseSectionGap: sectionGap,
+        baseFontSize: fontSize,
+    } = document.information.style;
+    const pdfStyles = StyleSheet.create({
+        page: { width: "100%", height: "100%" },
+        pageContainer: {
+            width: "100%",
+            height: "100%",
+            display: "flex",
+            flexDirection: "row",
+            justifyContent: "center",
+            alignItems: "center",
+            overflow: "hidden",
+        },
+        extraPageContainer: {
+            backgroundColor: "white",
+            width: "100%",
+            height: "100%",
+            paddingLeft: margin,
+            paddingRight: margin,
+            paddingTop: margin,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "flex-start",
+            alignItems: "center",
+            gap: sectionGap,
+            overflow: "hidden",
+        },
+        pageContainerLeft: {
+            backgroundColor: "white",
+            width: "70%",
+            height: "100%",
+            paddingLeft: margin,
+            paddingTop: margin,
+            paddingRight: fontSize,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "flex-start",
+            alignItems: "center",
+            gap: sectionGap,
+            overflow: "hidden",
+        },
+        pageContainerRight: {
+            backgroundColor:
+                document.information.style.accentBackgroundColor,
+            width: "30%",
+            height: "100%",
+            paddingLeft: fontSize,
+            paddingRight: margin,
+            paddingTop: margin,
+            display: "flex",
+            flexDirection: "column",
+            justifyContent: "flex-start",
+            alignItems: "center",
+            gap: sectionGap,
+            overflow: "hidden",
+        },
+    });
 
     const cutArray = (
         arr: string[],

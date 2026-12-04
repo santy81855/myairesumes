@@ -166,6 +166,7 @@ const getSkillsVariants = (data: {
                                     <View style={styles.bullet}></View>
                                     <Text
                                         style={{
+                                            ...styles.bulletText,
                                             ...styles.small,
                                             fontSize:
                                                 fontSize *
@@ -198,6 +199,7 @@ const getSkillsVariants = (data: {
                                     <View style={styles.bullet}></View>
                                     <Text
                                         style={{
+                                            ...styles.bulletText,
                                             ...styles.small,
                                             fontSize:
                                                 fontSize *

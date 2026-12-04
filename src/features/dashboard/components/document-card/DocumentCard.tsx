@@ -1,4 +1,5 @@
 "use client";
+import ScaledPage from "@/features/editor/components/scaled-page/ScaledPage";
 import styles from "./DocumentCard.module.css";
 import { formatDateMonthDayYear } from "@/lib/date";
 import { motion, useReducedMotion } from "framer-motion";
@@ -51,11 +52,13 @@ const DocumentCard = ({ templates, doc, type }: DocumentCardProps) => {
                     animate={{ y: hover && !reduceMotion ? "-3%" : 0 }}
                     transition={{ duration: reduceMotion ? 0 : 0.2 }}
                 >
-                    {
-                        templates[
-                            doc.information.template as keyof typeof templates
-                        ]?.previewComponent
-                    }
+                    <ScaledPage>
+                        {
+                            templates[
+                                doc.information.template as keyof typeof templates
+                            ]?.previewComponent
+                        }
+                    </ScaledPage>
                 </motion.div>
             </div>
             <div className={styles.resumeInfoContainer}>

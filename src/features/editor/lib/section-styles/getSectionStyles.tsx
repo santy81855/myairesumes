@@ -1,4 +1,5 @@
 "use client";
+import { resumeFontFamily } from "../fonts";
 import { Text, View, StyleSheet, Font } from "@react-pdf/renderer";
 import {
     getAccentEmailIcon,
@@ -27,44 +28,7 @@ const getSectionStyles = (data: {
     // function to handle work break
     Font.registerHyphenationCallback(hyphenationCallback);
 
-    const getBoldFont = () => {
-        switch (font) {
-            case "Times-Roman":
-                return "Times-Bold";
-            case "Helvetica":
-                return "Helvetica-Bold";
-            case "Courier":
-                return "Courier-Bold";
-            default:
-                return "Times-Bold";
-        }
-    };
-
-    const getItalicFont = () => {
-        switch (font) {
-            case "Times-Roman":
-                return "Times-Italic";
-            case "Helvetica":
-                return "Helvetica-Oblique";
-            case "Courier":
-                return "Courier-Oblique";
-            default:
-                return "Times-Italic";
-        }
-    };
-
-    const getBoldItalicFont = () => {
-        switch (font) {
-            case "Times-Roman":
-                return "Times-BoldItalic";
-            case "Helvetica":
-                return "Helvetica-BoldOblique";
-            case "Courier":
-                return "Courier-BoldOblique";
-            default:
-                return "Times-BoldItalic";
-        }
-    };
+    const family = resumeFontFamily(font);
 
     return StyleSheet.create({
         opacity80: {
@@ -121,20 +85,20 @@ const getSectionStyles = (data: {
         },
         sectionTitle: {
             fontSize: fontSize * 1.3,
-            fontFamily: getBoldFont(),
+            fontFamily: family,
             fontWeight: "bold",
         },
         italic: {
-            fontFamily: getItalicFont(),
+            fontFamily: family,
             fontStyle: "italic",
         },
         boldItalic: {
-            fontFamily: getBoldItalicFont(),
+            fontFamily: family,
             fontWeight: "bold",
             fontStyle: "italic",
         },
         bold: {
-            fontFamily: getBoldFont(),
+            fontFamily: family,
             fontWeight: "bold",
         },
         marginLeftSmall: {
@@ -156,42 +120,42 @@ const getSectionStyles = (data: {
             textAlign: "right",
         },
         extraSmall: {
-            fontFamily: font,
+            fontFamily: family,
             lineHeight: 1.2,
             color: accentColumn
                 ? document.information.style.accentTextColor
                 : document.information.style.textColor,
         },
         small: {
-            fontFamily: font,
+            fontFamily: family,
             lineHeight: 1.2,
             color: accentColumn
                 ? document.information.style.accentTextColor
                 : document.information.style.textColor,
         },
         medium: {
-            fontFamily: font,
+            fontFamily: family,
             lineHeight: 1.2,
             color: accentColumn
                 ? document.information.style.accentTextColor
                 : document.information.style.textColor,
         },
         large: {
-            fontFamily: font,
+            fontFamily: family,
             lineHeight: 1.2,
             color: accentColumn
                 ? document.information.style.accentTextColor
                 : document.information.style.textColor,
         },
         extraLarge: {
-            fontFamily: font,
+            fontFamily: family,
             lineHeight: 1.2,
             color: accentColumn
                 ? document.information.style.accentTextColor
                 : document.information.style.textColor,
         },
         x2Large: {
-            fontFamily: font,
+            fontFamily: family,
             lineHeight: 1.2,
             color: accentColumn
                 ? document.information.style.accentTextColor
@@ -345,6 +309,10 @@ const getSectionStyles = (data: {
             alignItems: "flex-start",
             gap: fontSize / 3,
         },
+        bulletText: {
+            flexGrow: 1,
+            flexBasis: 0,
+        },
         bulletItem: {
             width: "100%",
             display: "flex",
@@ -408,21 +376,21 @@ const getSectionStyles = (data: {
             minWidth: fontSize * 6,
             minHeight: fontSize * 6,
             backgroundColor: "transparent",
-            border: `${fontSize / 6}px solid ${
+            border: `${Math.max(1, Math.round(fontSize / 6))}px solid ${
                 document.information.style.accentBackgroundColor
             }`,
             position: "relative",
         },
         firstInitial: {
             width: "50%",
-            fontFamily: font,
+            fontFamily: family,
             color: document.information.style.accentBackgroundColor,
             position: "absolute",
             top: fontSize / 2,
             left: fontSize / 2,
         },
         lastInitial: {
-            fontFamily: font,
+            fontFamily: family,
             color: document.information.style.accentBackgroundColor,
             position: "absolute",
             bottom: fontSize / 2,
@@ -462,22 +430,28 @@ const getSectionStyles = (data: {
             borderRadius: fontSize / 4,
         },
         paddingVerticalSmall: {
-            paddingVertical: fontSize / 6,
+            paddingTop: fontSize / 6,
+            paddingBottom: fontSize / 6,
         },
         paddingHorizontalSmall: {
-            paddingHorizontal: fontSize / 6,
+            paddingLeft: fontSize / 6,
+            paddingRight: fontSize / 6,
         },
         paddingHorizontalMedium: {
-            paddingHorizontal: fontSize / 4,
+            paddingLeft: fontSize / 4,
+            paddingRight: fontSize / 4,
         },
         paddingHorizontalLarge: {
-            paddingHorizontal: fontSize / 2,
+            paddingLeft: fontSize / 2,
+            paddingRight: fontSize / 2,
         },
         paddingVerticalLarge: {
-            paddingVertical: fontSize / 2,
+            paddingTop: fontSize / 2,
+            paddingBottom: fontSize / 2,
         },
         paddingVerticalMedium: {
-            paddingVertical: fontSize / 4,
+            paddingTop: fontSize / 4,
+            paddingBottom: fontSize / 4,
         },
         backgroundAccentForText: {
             color: document.information.style.accentBackgroundColor,

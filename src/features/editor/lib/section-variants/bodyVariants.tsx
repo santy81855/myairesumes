@@ -38,6 +38,7 @@ const getBodyVariants = (data: {
                 <View style={styles.sectionContainer}>
                     <Text
                         style={{
+                            alignSelf: "stretch",
                             whiteSpace: "pre-line",
                             ...styles.small,
                             fontSize:

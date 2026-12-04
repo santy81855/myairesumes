@@ -172,6 +172,7 @@ const getExperienceVariants = (data: {
                                                 ></View>
                                                 <Text
                                                     style={{
+                                                        ...styles.bulletText,
                                                         ...styles.small,
                                                         fontSize:
                                                             fontSize *
