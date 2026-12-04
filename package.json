@@ -11,7 +11,7 @@
         "lint": "next lint",
         "test": "node --test tests/*.test.cjs",
         "test:pdf-fidelity": "node tests/pdf-fidelity/run.mjs",
-        "test:browser": "node tests/download/run.mjs && node tests/autosave/run.mjs && node tests/overflow/run.mjs && node tests/job-match/run.mjs && node tests/ai-feedback/run.mjs && node tests/history/run.mjs && node tests/import/run.mjs",
+        "test:browser": "node tests/download/run.mjs && node tests/autosave/run.mjs && node tests/overflow/run.mjs && node tests/job-match/run.mjs && node tests/ai-feedback/run.mjs && node tests/history/run.mjs && node tests/import/run.mjs && node tests/save-button/run.mjs && node tests/rules/run.mjs",
         "eval:ai": "node tests/ai-eval/run.mjs"
     },
     "dependencies": {

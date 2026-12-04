@@ -16,6 +16,7 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter, permanentRedirect } from "next/navigation";
 import DownloadButton from "@/features/editor/components/download-button/DownloadButton";
 import HistoryDialog from "@/features/editor/components/history/HistoryDialog";
+import SaveButton from "@/features/editor/components/save-button/SaveButton";
 import {
     updateResumeAction,
     updateCoverLetterAction,
@@ -38,7 +39,6 @@ const SubTitleBar = () => {
         setIsReordering,
         setIsEditing,
         isEditing,
-        saveControls,
     } = useAppContext();
     const [currentDocument, setCurrentDocument] = useState<any>(null);
     const [currentTemplate, setCurrentTemplate] = useState<any>(null);
@@ -92,28 +92,12 @@ const SubTitleBar = () => {
         }
     }, [documentArray]);
 
-    const handleUpdate = async (e: any) => {
-        e.preventDefault();
+    // Before autosave is ready, Save writes the document directly.
+    const saveDirectly = async () => {
         if (!currentDocument) return;
-        // With autosave, Save means "save now" through the same queue.
-        if (saveControls) {
-            await saveControls.saveNow();
-            return;
-        }
-        setIsDocumentLoading(true);
         const formData = new FormData();
         formData.append("document", JSON.stringify(currentDocument));
-        const response =
-            type === "resume"
-                ? await updateResumeAction(formData)
-                : await updateCoverLetterAction(formData);
-        if (response.error) {
-            toast.error(response.error);
-            setIsDocumentLoading(false);
-        } else {
-            toast.success("Document saved successfully.");
-            setIsDocumentLoading(false);
-        }
+        return type === "resume" ? await updateResumeAction(formData) : await updateCoverLetterAction(formData);
     };
 
     const handleFinalDelete = async (e: any) => {
@@ -284,15 +268,7 @@ const SubTitleBar = () => {
                                 onClose={() => setIsHistoryOpen(false)}
                             />
                         )}
-                        <form title="save" onSubmit={handleUpdate}>
-                            <button
-                                type="submit"
-                                className={styles.iconContainer}
-                            >
-                                {saveIcon}
-                                <p>Save</p>
-                            </button>
-                        </form>
+                        <SaveButton className={styles.iconContainer} icon={saveIcon} fallbackSave={saveDirectly} />
                         <DownloadButton
                             className={styles.iconContainer}
                             icon={downloadIcon}

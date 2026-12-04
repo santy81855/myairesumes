@@ -38,6 +38,13 @@ Object.assign(window, {
             document={doc} type={letter ? "cover-letter" : "resume"}/>));
         await new Promise(requestAnimationFrame);
         await document.fonts.ready;
+        // ScaledPage scales the page once fonts are ready and it has been measured; on a
+        // slow (cold) start that can be a few frames later. Wait for it, up to 5 s.
+        for (let t = 0; t < 300; t++) {
+            const scaled = document.querySelector<HTMLElement>("[data-scaled-page]");
+            if (scaled && !/scale\(0\)/.test(scaled.style.transform) && scaled.querySelector("text")) break;
+            await new Promise(requestAnimationFrame);
+        }
         await new Promise(requestAnimationFrame);
         const page = await parsed.getPage(number);
         const viewport = page.getViewport({scale: 1});

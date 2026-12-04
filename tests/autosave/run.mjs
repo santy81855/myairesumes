@@ -103,6 +103,14 @@ try {
         });
         assert.equal(prevented, true);
     });
+    await check("Save now resolves with the outcome", async (page) => {
+        await page.evaluate(() => window.start());
+        await status(page, /All changes saved/);
+        await page.evaluate(() => window.edit("Saved by the button"));
+        assert.equal((await page.evaluate(() => window.ctx.saveControls.saveNow())).state, "saved");
+        await page.evaluate(() => { window.saveModes = ["fail"]; window.edit("This one fails"); });
+        assert.equal((await page.evaluate(() => window.ctx.saveControls.saveNow())).state, "error");
+    });
     await check("leaving the editor saves the last edit, then refreshes the next page", async (page) => {
         await page.evaluate(() => window.start());
         await status(page, /All changes saved/);

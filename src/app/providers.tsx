@@ -4,7 +4,7 @@ import type { SaveStatus } from "@/features/editor/lib/autosave";
 
 export type SaveControls = {
     status: SaveStatus;
-    saveNow: () => Promise<void>;
+    saveNow: () => Promise<SaveStatus | void>;
     keepMine: () => Promise<void>;
     loadLatest: () => void;
 };
