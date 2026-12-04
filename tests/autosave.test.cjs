@@ -115,6 +115,21 @@ test("flush saves immediately and resolves when done", async (t) => {
     assert.equal(saver.hasUnsavedChanges(), false);
 });
 
+test("pending work covers unsaved edits and a save still in flight", async (t) => {
+    t.after(() => mock.timers.reset());
+    let finish;
+    const { saver } = setup(() => new Promise((resolve) => { finish = () => resolve({ updatedAt: "v2" }); }));
+    assert.equal(saver.hasPendingWork(), false);
+    saver.schedule({ title: "B" });
+    assert.equal(saver.hasPendingWork(), true, "unsaved edit");
+    const done = saver.flush();
+    await Promise.resolve();
+    assert.equal(saver.hasUnsavedChanges(), true);
+    finish();
+    await done;
+    assert.equal(saver.hasPendingWork(), false, "saved");
+});
+
 test("keeping my version after a conflict saves over the newer version", async (t) => {
     t.after(() => mock.timers.reset());
     const calls = [];

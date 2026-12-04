@@ -14,6 +14,7 @@ import {
     CoverLetters,
 } from "@/features/dashboard";
 import Navbar from "@/components/nav/Navbar";
+import RefreshAfterSave from "@/features/dashboard/components/refresh-after-save/RefreshAfterSave";
 import StaticModal from "@/components/static-modal/StaticModal";
 import UpdateModal from "@/components/modals/payment/update-payment-modal/UpdateModal";
 import UpgradeModal from "@/components/modals/payment/upgrade-plan-modal/UpgradeModal";
@@ -64,6 +65,7 @@ const Page = async ({
 
     return (
         <DashboardWrapper>
+            <RefreshAfterSave />
             <Sidebar />
             <section className={styles.rightSideContainer}>
                 <Navbar
