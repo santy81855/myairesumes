@@ -36,6 +36,7 @@ model User {
     coverLetter        CoverLetter[]
     job                Job[]
     aiFeedback         AIFeedback[]
+    documentVersion    DocumentVersion[]
 }
 
 model Session {
@@ -155,5 +156,19 @@ model AIFeedback {
     user      User     @relation(references: [id], fields: [userId], onDelete: Cascade)
 
     @@index([promptId, createdAt])
+    @@index([userId])
+}
+
+/// Earlier versions of a resume or cover letter (version history), newest 30 kept.
+model DocumentVersion {
+    id          String   @id @default(cuid())
+    userId      String
+    documentId  String
+    type        String
+    information Json
+    createdAt   DateTime @default(now())
+    user        User     @relation(references: [id], fields: [userId], onDelete: Cascade)
+
+    @@index([documentId, createdAt])
     @@index([userId])
 }
