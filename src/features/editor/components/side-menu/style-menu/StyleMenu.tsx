@@ -32,6 +32,13 @@ const StyleMenu = ({ document }: StyleMenuProps) => {
     const [sectionGap, setSectionGap] = useState<string>(
         document.information.style.baseSectionGap
     );
+    // Follow changes made elsewhere (Fit to page, Undo).
+    const { baseFontSize, baseMarginSize, baseSectionGap } = document.information.style;
+    useEffect(() => {
+        setFontSize(String(baseFontSize));
+        setMarginSize(String(baseMarginSize));
+        setSectionGap(String(baseSectionGap));
+    }, [baseFontSize, baseMarginSize, baseSectionGap]);
     const [showTextColorPicker, setShowTextColorPicker] =
         useState<boolean>(false);
 

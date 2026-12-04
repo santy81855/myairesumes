@@ -1,7 +1,11 @@
 "use client";
 import ScaledPage from "@/features/editor/components/scaled-page/ScaledPage";
 import styles from "./DocumentContainer.module.css";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { detectPageOverflow, type PageOverflow } from "@/features/editor/lib/overflow";
+import { fitToPage, type PageStyle } from "@/features/editor/lib/fitToPage";
+import OverflowWarning from "@/features/editor/components/overflow-warning/OverflowWarning";
+import { toast } from "react-toastify";
 import { decideInitialDocument } from "@/features/editor/lib/autosave";
 import { readSync, writeSync } from "@/features/editor/lib/documentSync";
 import { useAutosave } from "@/features/editor/hooks/useAutosave";
@@ -160,6 +164,68 @@ const DocumentContainer = ({ document, type }: DocumentContainerProps) => {
     }, [autosave.status]);
     useEffect(() => () => setSaveControls(null), [setSaveControls]);
 
+    // Page overflow: measured after every render of the page.
+    const pageRef = useRef<HTMLElement>(null);
+    const [overflow, setOverflow] = useState<PageOverflow>({ overflowing: false, linesOver: 0, hiddenLines: 0 });
+    const [fitting, setFitting] = useState(false);
+    const [lastFit, setLastFit] = useState<{ before: PageStyle; after: PageStyle } | null>(null);
+    const renderedStyle = useRef<string>("");
+    renderedStyle.current = JSON.stringify(currentDocument?.information?.style ?? null);
+    const measure = useCallback(
+        () => detectPageOverflow(pageRef.current?.querySelector("[data-scaled-page]") as HTMLElement | null),
+        []
+    );
+    useEffect(() => {
+        if (!currentTemplate || fitting) return;
+        let cancelled = false;
+        // Two frames: let the scaled page lay out (fonts, transform) before measuring.
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+            if (!cancelled) setOverflow(measure());
+        }));
+        // `document` is the resume prop here; use the browser document.
+        window.document.fonts?.ready.then(() => { if (!cancelled) setOverflow(measure()); });
+        return () => { cancelled = true; };
+    }, [currentTemplate, currentDocument, fitting, measure]);
+
+    const setStyle = (style: PageStyle) =>
+        (setDocumentArray as any)((array: any[]) =>
+            array.map((d) => (d.id === id ? { ...d, information: { ...d.information, style } } : d))
+        );
+    /** Apply a style and wait until the page shows it. */
+    const showStyle = async (style: PageStyle) => {
+        setStyle(style);
+        const target = JSON.stringify(style);
+        for (let i = 0; i < 60 && renderedStyle.current !== target; i++) {
+            await new Promise(requestAnimationFrame);
+        }
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+    };
+    const handleFit = async () => {
+        const before = currentDocument?.information?.style as PageStyle | undefined;
+        if (!before || fitting) return;
+        setFitting(true);
+        try {
+            const result = await fitToPage(before, async (style) => {
+                if (style !== before) await showStyle(style);
+                return measure().overflowing;
+            });
+            if (result.fits) {
+                setLastFit({ before, after: result.style });
+            } else {
+                await showStyle(before);
+                toast.info("This page has too much content to fit, even at the smallest sizes. Move a section to another page or shorten it.");
+            }
+        } finally {
+            setFitting(false);
+        }
+    };
+    const undoFit = async () => {
+        if (!lastFit) return;
+        setLastFit(null);
+        await showStyle(lastFit.before);
+    };
+
     const resolveDraft = (restore: boolean) => {
         const draft = opened?.draft;
         writeSync(id, undefined);
@@ -173,14 +239,23 @@ const DocumentContainer = ({ document, type }: DocumentContainerProps) => {
             {opened?.draft && (
                 <DraftBanner onRestore={() => resolveDraft(true)} onDiscard={() => resolveDraft(false)} />
             )}
-            <section className={styles.documentContainer}>
+            <OverflowWarning
+                overflowing={overflow.overflowing}
+                linesOver={overflow.linesOver}
+                fitting={fitting}
+                lastFit={lastFit}
+                onFit={handleFit}
+                onUndo={undoFit}
+                onDismissFit={() => setLastFit(null)}
+            />
+            <section className={styles.documentContainer} ref={pageRef}>
                 <section className={styles.document}>
                     {(isDocumentLoading || !currentDocument) && (
                         <LoadingScreen />
                     )}
                     {currentDocument && (
                         <DndProvider backend={HTML5Backend}>
-                            <ScaledPage>{currentTemplate}</ScaledPage>
+                            <ScaledPage onLayout={() => !fitting && setOverflow(measure())}>{currentTemplate}</ScaledPage>
                         </DndProvider>
                     )}
                 </section>
