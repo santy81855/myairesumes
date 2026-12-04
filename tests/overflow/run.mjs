@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { bundle, serve, runChecks } from "../browser-kit.mjs";
 
-const resumes = ["basic", "velocity", "triumph", "nexus", "impact", "nova", "fresh", "vivid", "sharp", "luminary"];
+const resumes = ["basic", "velocity", "triumph", "nexus", "impact", "nova", "fresh", "vivid", "sharp", "luminary", "ledger", "timeline", "executive", "compact"];
 const letters = ["basic", "fresh"];
 const fonts = ["Times-Roman", "Helvetica", "Courier"];
 const out = await bundle("tests/overflow/harness.tsx");

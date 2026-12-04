@@ -12,6 +12,7 @@ import {
     sortObjectArrayByDateEnd,
 } from "@/lib/date";
 import { getSectionTitleComponent } from "@/features/editor";
+import { timelineEducation } from "./newTemplateSections";
 
 const getEducationVariants = (data: {
     document: any;
@@ -161,7 +162,9 @@ const getEducationVariants = (data: {
                 "comprehensive",
                 "gpa",
             ],
-            component: fontSize ? (
+            component: !fontSize ? null : template === "timeline" ? (
+                timelineEducation(data)
+            ) : (
                 <View style={styles.sectionContainer} id="educationPdf">
                     {getSectionTitleComponent({ ...data, title: "Education" })}
                     <View style={styles.arrayContainer}>
@@ -314,7 +317,7 @@ const getEducationVariants = (data: {
                         ))}
                     </View>
                 </View>
-            ) : null,
+            ),
         },
     };
 };

@@ -12,6 +12,7 @@ import {
     sortObjectArrayByDateEnd,
 } from "@/lib/date";
 import { getSectionTitleComponent } from "@/features/editor";
+import { timelineExperience, compactExperience } from "./newTemplateSections";
 
 const getExperienceVariants = (data: {
     document: any;
@@ -45,7 +46,11 @@ const getExperienceVariants = (data: {
                 "employment",
                 "history",
             ],
-            component: fontSize ? (
+            component: !fontSize ? null : template === "timeline" ? (
+                timelineExperience(data)
+            ) : template === "compact" ? (
+                compactExperience(data)
+            ) : (
                 <View style={styles.sectionContainer} id="experiencePdf">
                     {getSectionTitleComponent({ ...data, title: "Experience" })}
                     <View style={styles.arrayContainer}>
@@ -193,7 +198,7 @@ const getExperienceVariants = (data: {
                         ))}
                     </View>
                 </View>
-            ) : null,
+            ),
         },
     };
 };

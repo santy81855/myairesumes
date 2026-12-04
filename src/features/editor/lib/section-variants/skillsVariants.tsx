@@ -8,6 +8,7 @@ import {
 
 import { formatDateMonthYear, sortObjectArrayByDateEnd } from "@/lib/date";
 import { getSectionTitleComponent } from "@/features/editor";
+import { skillsGrid } from "./newTemplateSections";
 
 const getSkillsVariants = (data: {
     document: any;
@@ -29,6 +30,7 @@ const getSkillsVariants = (data: {
     } = data;
 
     return {
+        skillsGrid: skillsGrid(data),
         skillsVivid: {
             name: "Skills - Vivid",
             description:

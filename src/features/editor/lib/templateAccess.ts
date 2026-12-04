@@ -1,5 +1,5 @@
 /** Templates available on the free plan (resume and cover-letter template keys). */
-export const FREE_TEMPLATES = ["basic", "velocity", "triumph", "sharp"] as const;
+export const FREE_TEMPLATES = ["basic", "velocity", "triumph", "sharp", "compact"] as const;
 
 export const isFreeTemplate = (template: unknown) =>
     typeof template === "string" && (FREE_TEMPLATES as readonly string[]).includes(template.toLowerCase());

@@ -1,5 +1,6 @@
 "use client";
 import { Text, View } from "@react-pdf/renderer";
+import { newTemplateHeaders } from "./newTemplateSections";
 import {
     getAccentEmailIcon,
     getAccentPhoneIcon,
@@ -56,6 +57,7 @@ const getHeaderVariants = (data: {
     });
 
     return {
+        ...newTemplateHeaders(data),
         headerBasic: {
             name: "Basic Header",
             description:

@@ -5242,7 +5242,11 @@ export default function EditModalWrapper({
             sectionId.includes("nexus") ||
             sectionId.includes("impact") ||
             sectionId.includes("fresh") ||
-            sectionId.includes("sharp"):
+            sectionId.includes("sharp") ||
+            sectionId === "headerLedger" ||
+            sectionId === "headerTimeline" ||
+            sectionId === "headerExecutive" ||
+            sectionId === "headerCompact":
             section = (
                 <Header
                     document={document}

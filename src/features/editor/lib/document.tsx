@@ -10,6 +10,10 @@ import {
     Sharp,
     Vivid,
     Luminary,
+    Ledger,
+    Timeline,
+    Executive,
+    Compact,
 } from "@/features/resume";
 
 import { BasicL, FreshL } from "@/features/cover-letter";
@@ -114,7 +118,7 @@ export const updateDocument = (
                                 .toUpperCase()}${template.slice(1)}`;
                         }
                         if (item.includes("skills")) {
-                            return "skillsBullet";
+                            return template === "executive" ? "skillsGrid" : "skillsBullet";
                         }
                         return item;
                     })
@@ -530,8 +534,32 @@ export const getAllResumeTemplates = (
                 />
             ),
         },
+        ...newResumeTemplates(document, changedTemplate),
     };
 };
+
+/** The newer templates, built from one description each. */
+const NEW_TEMPLATES = [
+    { key: "ledger", name: "Ledger", Component: Ledger, description: "Section titles in a left margin column, content on the right. Clear and structured.", keywords: ["ledger", "columns", "structured", "modern", "professional", "ats"] },
+    { key: "timeline", name: "Timeline", Component: Timeline, description: "Experience and education along a vertical timeline with dates on the left.", keywords: ["timeline", "dates", "career", "modern", "visual"] },
+    { key: "executive", name: "Executive", Component: Executive, description: "Centered and formal, with double rules and a core-competencies grid.", keywords: ["executive", "formal", "senior", "leadership", "classic", "elegant"] },
+    { key: "compact", name: "Compact", Component: Compact, description: "Dense one-column layout that fits more on a page.", keywords: ["compact", "dense", "one page", "simple", "ats", "minimal"] },
+] as const;
+
+const newResumeTemplates = (document: any, changedTemplate: boolean) =>
+    Object.fromEntries(
+        NEW_TEMPLATES.map(({ key, name, Component, description, keywords }) => {
+            const doc = updateDocument(document, key, changedTemplate);
+            return [key, {
+                name,
+                description,
+                keywords: [...keywords],
+                editorComponent: <Component isEditor={true} document={doc} />,
+                downloadComponent: <Component isDownload={true} document={doc} />,
+                previewComponent: <Component isPreview={true} document={doc} />,
+            }];
+        })
+    );
 
 export const updateCoverLetter = (
     document: any,
