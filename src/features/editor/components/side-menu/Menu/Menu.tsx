@@ -16,6 +16,7 @@ import TemplateMenu from "../template-menu/TemplateMenu";
 import StyleMenu from "../style-menu/StyleMenu";
 import SectionMenu from "../section-menu/SectionMenu";
 import JobMenu from "../job-menu/JobMenu";
+import TailorCard from "../job-menu/TailorCard";
 import { useAppContext } from "@/app/providers";
 import { useParams, useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
@@ -210,7 +211,9 @@ const Menu = ({ user }: MenuProps) => {
                     </ExpandedMenu>
                     {isResume && (
                         <ExpandedMenu state={isJobOpen} setState={setIsJobOpen}>
-                            <JobMenu document={document} />
+                            <JobMenu document={document}>
+                                <TailorCard document={document} />
+                            </JobMenu>
                         </ExpandedMenu>
                     )}
                 </>

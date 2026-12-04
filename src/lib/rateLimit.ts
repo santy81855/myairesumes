@@ -100,3 +100,11 @@ export const formatWait = (seconds: number) => {
 /** The caller's IP address from proxy headers (Vercel sets x-forwarded-for). */
 export const clientIp = (headers: { get(name: string): string | null | undefined }) =>
     headers.get("x-forwarded-for")?.split(",")[0]?.trim() || headers.get("x-real-ip") || "unknown";
+
+/** The message for an AI request over its limit (burst or daily quota). */
+export const aiLimitMessage = (rate: { key: string; limit: number; retryAfterSeconds: number }, limits: { key: string }[], status: string | null | undefined) => {
+    const wait = formatWait(rate.retryAfterSeconds);
+    return rate.key === limits[1].key
+        ? `You've used all ${rate.limit} AI generations for today. Try again in ${wait}${status === "free" ? ", or upgrade to Pro for more" : ""}.`
+        : `You're using AI writing very quickly. Try again in ${wait}.`;
+};
