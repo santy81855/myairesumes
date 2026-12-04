@@ -43,6 +43,7 @@ const getInterestsVariants = (data: {
                                     <View style={styles.bullet}></View>
                                     <Text
                                         style={{
+                                            ...styles.bulletText,
                                             ...styles.small,
                                             fontSize:
                                                 fontSize *

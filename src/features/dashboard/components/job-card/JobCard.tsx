@@ -1,4 +1,5 @@
 "use client";
+import ScaledPage from "@/features/editor/components/scaled-page/ScaledPage";
 import styles from "./JobCard.module.css";
 import { formatDateMonthDayYear } from "@/lib/date";
 import { motion, useReducedMotion } from "framer-motion";
@@ -87,12 +88,14 @@ const JobCard = ({ doc, type, setJob }: JobCardProps) => {
                         animate={{ y: hover && !reduceMotion ? "-3%" : 0 }}
                         transition={{ duration: reduceMotion ? 0 : 0.2 }}
                     >
-                        {
-                            resumeTemplates[
-                                doc.resume.information
-                                    .template as keyof typeof resumeTemplates
-                            ]?.previewComponent
-                        }
+                        <ScaledPage>
+                            {
+                                resumeTemplates[
+                                    doc.resume.information
+                                        .template as keyof typeof resumeTemplates
+                                ]?.previewComponent
+                            }
+                        </ScaledPage>
                     </motion.div>
                 )}
                 {coverLetterTemplates && (
@@ -104,12 +107,14 @@ const JobCard = ({ doc, type, setJob }: JobCardProps) => {
                         animate={{ y: hover && !reduceMotion ? "-3%" : 0 }}
                         transition={{ duration: reduceMotion ? 0 : 0.2 }}
                     >
-                        {
-                            coverLetterTemplates[
-                                doc.coverLetter.information
-                                    .template as keyof typeof coverLetterTemplates
-                            ]?.previewComponent
-                        }
+                        <ScaledPage>
+                            {
+                                coverLetterTemplates[
+                                    doc.coverLetter.information
+                                        .template as keyof typeof coverLetterTemplates
+                                ]?.previewComponent
+                            }
+                        </ScaledPage>
                     </motion.div>
                 )}
             </div>

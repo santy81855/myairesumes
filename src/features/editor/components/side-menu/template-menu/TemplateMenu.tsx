@@ -1,4 +1,5 @@
 "use client";
+import ScaledPage from "@/features/editor/components/scaled-page/ScaledPage";
 import styles from "./TemplateMenu.module.css";
 import {
     searchIcon,
@@ -227,7 +228,7 @@ const TemplateMenu = ({ document, user }: TemplateMenuProps) => {
             <motion.section className={styles.row}>
                 <motion.div className={styles.template}>
                     <motion.div className={styles.templatePreview}>
-                        {currentTemplate?.previewComponent}
+                        <ScaledPage>{currentTemplate?.previewComponent}</ScaledPage>
 
                         <>
                             <div
@@ -267,7 +268,7 @@ const TemplateMenu = ({ document, user }: TemplateMenuProps) => {
                                     template.name.toLowerCase() !== "triumph" &&
                                     template.name.toLowerCase() !== "sharp" &&
                                     lockIcon}
-                                {template.component}
+                                <ScaledPage>{template.component}</ScaledPage>
                                 {hoverIndex === index + 1 && (
                                     <>
                                         <div
