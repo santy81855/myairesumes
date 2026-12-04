@@ -21,7 +21,7 @@ await build({
             path: createRequire(a.importer).resolve(a.path).replace(/\.cjs$/, ".browser.js"),
         }));
         const stubs = {
-            "next/navigation": "export const useRouter = () => ({}); export const useSearchParams = () => new URLSearchParams(); export const useParams = () => ({ slug: ['resume','doc1'] })",
+            "next/navigation": "export const useRouter = () => ({ refresh() { window.refreshes = (window.refreshes || []).concat(window.saves.length); } }); export const useSearchParams = () => new URLSearchParams(); export const useParams = () => ({ slug: ['resume','doc1'] })",
             "@/components/modals/edit/edit-modal-wrapper/EditModalWrapper": "export default () => null",
             // Fake server: window.saveMode decides the response.
             "@/features/editor/actions/document": `
@@ -102,6 +102,40 @@ try {
             return event.defaultPrevented;
         });
         assert.equal(prevented, true);
+    });
+    await check("leaving the editor saves the last edit, then refreshes the next page", async (page) => {
+        await page.evaluate(() => window.start());
+        await status(page, /All changes saved/);
+        await page.evaluate(() => window.edit("Edited just before leaving"));
+        await status(page, /Unsaved changes/);
+        await page.evaluate(() => window.leave());
+        await page.waitForFunction(() => (window.refreshes || []).length === 1, null, { timeout: 5000 });
+        assert.deepEqual((await saves(page)).map((s) => s.summary), ["Edited just before leaving"]);
+        assert.deepEqual(await page.evaluate(() => window.refreshes), [1], "refresh after the save finished");
+        assert.equal(await page.evaluate(() => localStorage.getItem("pendingSaves")), null, "mark cleared once saved");
+    });
+    await check("leaving mid-save leaves a mark, and the dashboard refreshes when it sees it", async (page) => {
+        await page.evaluate(() => window.start());
+        await status(page, /All changes saved/);
+        await page.evaluate(() => window.edit("Saved after the page was gone"));
+        await page.evaluate(() => window.leave());
+        // A full reload would lose the page before the save answers: the mark is already there.
+        assert.deepEqual(Object.keys(JSON.parse(await page.evaluate(() => localStorage.getItem("pendingSaves")))), ["doc1"]);
+        await page.evaluate(() => { localStorage.setItem("pendingSaves", JSON.stringify({ doc1: Date.now() })); window.refreshes = []; window.showDashboard(); });
+        await page.waitForFunction(() => window.refreshes.length === 2, null, { timeout: 3000 });
+        assert.equal(await page.evaluate(() => localStorage.getItem("pendingSaves")), null);
+    });
+    await check("the dashboard does not refresh without a recent mark", async (page) => {
+        await page.evaluate(() => { localStorage.setItem("pendingSaves", JSON.stringify({ doc1: Date.now() - 120000 })); window.refreshes = []; window.showDashboard(); });
+        await page.waitForTimeout(800);
+        assert.deepEqual(await page.evaluate(() => window.refreshes), []);
+    });
+    await check("leaving with nothing unsaved does not refresh", async (page) => {
+        await page.evaluate(() => window.start());
+        await status(page, /All changes saved/);
+        await page.evaluate(() => window.leave());
+        await page.waitForTimeout(800);
+        assert.equal(await page.evaluate(() => window.refreshes), undefined);
     });
     await check("a failed save shows Retry now, which saves", async (page) => {
         await page.evaluate(() => { window.saveModes = ["fail"]; window.start(); });

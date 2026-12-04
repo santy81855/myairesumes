@@ -143,6 +143,8 @@ export const createAutosaver = ({
             return run();
         },
         hasUnsavedChanges: () => latestHash !== lastSavedHash,
+        /** Unsaved changes, or a save still on its way to the server. */
+        hasPendingWork: () => latestHash !== lastSavedHash || inFlight !== undefined,
         dispose: clear,
     };
 };

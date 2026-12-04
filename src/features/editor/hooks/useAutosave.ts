@@ -1,7 +1,9 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { createAutosaver, type SaveResult, type SaveStatus } from "@/features/editor/lib/autosave";
 import { readSync, writeSync } from "@/features/editor/lib/documentSync";
+import { clearPendingSave, markPendingSave } from "@/features/editor/lib/pendingSave";
 
 export type SaveFunction = (document: { id: string; information: unknown }, baseUpdatedAt?: string) => Promise<any>;
 
@@ -29,6 +31,9 @@ export const useAutosave = ({
     const saverRef = useRef<ReturnType<typeof createAutosaver> | null>(null);
     const saveRef = useRef(save);
     saveRef.current = save;
+    const router = useRouter();
+    const routerRef = useRef(router);
+    routerRef.current = router;
 
     useEffect(() => {
         if (!ready) return;
@@ -53,7 +58,8 @@ export const useAutosave = ({
         const onOnline = () => saver.flush();
         const onBeforeUnload = (event: BeforeUnloadEvent) => {
             if (!saver.hasUnsavedChanges()) return;
-            saver.flush();
+            markPendingSave(id);
+            saver.flush().then(() => { if (!saver.hasPendingWork()) clearPendingSave(id); });
             event.preventDefault();
             event.returnValue = "";
         };
@@ -62,7 +68,16 @@ export const useAutosave = ({
         return () => {
             window.removeEventListener("online", onOnline);
             window.removeEventListener("beforeunload", onBeforeUnload);
-            saver.flush();
+            // Leaving the editor: the next page (e.g. the dashboard) is already loading, so
+            // refresh it once the last edit is saved, or it shows the version before it.
+            // If this page is gone by then (a full reload), the mark tells the dashboard.
+            const pending = saver.hasPendingWork();
+            if (pending) markPendingSave(id);
+            saver.flush().then(() => {
+                if (!pending) return;
+                if (!saver.hasPendingWork()) clearPendingSave(id);
+                routerRef.current?.refresh?.();
+            });
             saver.dispose();
             saverRef.current = null;
         };
