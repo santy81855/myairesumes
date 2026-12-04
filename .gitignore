@@ -38,3 +38,4 @@ next-env.d.ts
 
 tests/pdf-fidelity/output/
 tests/output/
+/public/pdf.worker.min.mjs

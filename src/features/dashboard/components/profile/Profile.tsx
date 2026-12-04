@@ -6,6 +6,7 @@ import Projects from "./projects/Projects";
 import Skills from "./skills/Skills";
 import { Education } from "./education-info/Education";
 import Tutorial from "@/components/modals/tutorial/Tutorial";
+import ImportResume from "./import-resume/ImportResume";
 
 type ProfileProps = {
     currentUser: any;
@@ -17,6 +18,7 @@ const Profile = ({ currentUser, searchParams }: ProfileProps) => {
 
     return (
         <section className={styles.container} id="profile-page">
+            <ImportResume basicInfo={currentUser?.basicInfo ?? null} />
             <ProfilePic currentUser={currentUser} />
             <Contact currentUser={currentUser} searchParams={searchParams} />
             <Work currentUser={currentUser} searchParams={searchParams} />
