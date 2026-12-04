@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { createHash } from "node:crypto";
-import { aiRateLimits, checkRateLimit, formatWait } from "@/lib/rateLimit";
+import { aiLimitMessage, aiRateLimits, checkRateLimit } from "@/lib/rateLimit";
 import { prisma } from "@/lib/prisma";
 import { validateRequest } from "@/features/authentication/lib/auth";
 import {
@@ -88,12 +88,7 @@ export async function POST(request: Request) {
         const limits = aiRateLimits(user.id, currentUser.status);
         const rate = await checkRateLimit(limits);
         if (!rate.ok) {
-            const wait = formatWait(rate.retryAfterSeconds);
-            const daily = rate.key === limits[1].key;
-            const message = daily
-                ? `You've used all ${rate.limit} AI generations for today. Try again in ${wait}${currentUser.status === "free" ? ", or upgrade to Pro for more" : ""}.`
-                : `You're using AI writing very quickly. Try again in ${wait}.`;
-            return errorResponse(message, 429, { "Retry-After": String(rate.retryAfterSeconds) });
+            return errorResponse(aiLimitMessage(rate, limits, currentUser.status), 429, { "Retry-After": String(rate.retryAfterSeconds) });
         }
         const remainingToday = rate.remaining[limits[1].key];
 
