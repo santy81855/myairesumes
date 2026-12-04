@@ -1,0 +1,83 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { createAutosaver, type SaveResult, type SaveStatus } from "@/features/editor/lib/autosave";
+import { readSync, writeSync } from "@/features/editor/lib/documentSync";
+
+export type SaveFunction = (document: { id: string; information: unknown }, baseUpdatedAt?: string) => Promise<any>;
+
+/**
+ * Saves `information` shortly after each change and reports the status.
+ * `ready` is false until the editor has decided which version to show.
+ */
+export const useAutosave = ({
+    id,
+    information,
+    ready,
+    savedHash,
+    baseUpdatedAt,
+    save,
+}: {
+    id: string;
+    information: unknown;
+    ready: boolean;
+    /** Hash of the saved version if known; otherwise the first version shown is the baseline. */
+    savedHash?: string;
+    baseUpdatedAt: string;
+    save: SaveFunction;
+}) => {
+    const [status, setStatus] = useState<SaveStatus>({ state: "saved", savedAt: baseUpdatedAt });
+    const saverRef = useRef<ReturnType<typeof createAutosaver> | null>(null);
+    const saveRef = useRef(save);
+    saveRef.current = save;
+
+    useEffect(() => {
+        if (!ready) return;
+        const saver = createAutosaver({
+            savedHash,
+            baseUpdatedAt,
+            onStatus: setStatus,
+            onSaved: ({ updatedAt, hash }) => writeSync(id, { savedHash: hash, serverUpdatedAt: updatedAt }),
+            // Keep any pending draft record; only the baseline changes.
+            onBaseline: (hash) => writeSync(id, { ...readSync(id), savedHash: hash, serverUpdatedAt: baseUpdatedAt }),
+            save: async (info, base): Promise<SaveResult> => {
+                if (typeof navigator !== "undefined" && navigator.onLine === false) {
+                    return { error: "You're offline. Changes will save when you reconnect." };
+                }
+                const response = await saveRef.current({ id, information: info }, base);
+                if (response?.conflict) return { conflict: true, updatedAt: response.updatedAt };
+                if (response?.error) return { error: response.error };
+                return { updatedAt: response?.updatedAt ?? new Date().toISOString() };
+            },
+        });
+        saverRef.current = saver;
+        const onOnline = () => saver.flush();
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            if (!saver.hasUnsavedChanges()) return;
+            saver.flush();
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("online", onOnline);
+        window.addEventListener("beforeunload", onBeforeUnload);
+        return () => {
+            window.removeEventListener("online", onOnline);
+            window.removeEventListener("beforeunload", onBeforeUnload);
+            saver.flush();
+            saver.dispose();
+            saverRef.current = null;
+        };
+        // Recreated only when the document or its starting point changes.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [id, ready, savedHash, baseUpdatedAt]);
+
+    useEffect(() => {
+        if (ready && information !== undefined) saverRef.current?.schedule(information);
+    }, [information, ready]);
+
+    return {
+        status,
+        saveNow: () => saverRef.current?.flush() ?? Promise.resolve(),
+        /** After a conflict: save this version over the other one. */
+        keepMine: () => saverRef.current?.overwrite() ?? Promise.resolve(),
+    };
+};

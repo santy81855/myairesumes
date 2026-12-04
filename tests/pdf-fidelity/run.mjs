@@ -36,6 +36,7 @@ await build({
             "@/app/providers": "export const useAppContext = () => window.fixtureContext",
             "next/navigation": "export const useRouter = () => ({}); export const useSearchParams = () => new URLSearchParams()",
             "@/components/modals/edit/edit-modal-wrapper/EditModalWrapper": "export default () => null",
+            "@/features/editor/actions/document": "export const updateResume = async () => ({}); export const updateCoverLetter = async () => ({});",
         };
         build.onResolve({filter: /.*/}, args => Object.hasOwn(stubs,args.path) ?
             {path: args.path, namespace: "stub"} : undefined);

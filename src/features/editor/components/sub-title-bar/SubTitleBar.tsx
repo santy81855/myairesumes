@@ -36,6 +36,7 @@ const SubTitleBar = () => {
         setIsReordering,
         setIsEditing,
         isEditing,
+        saveControls,
     } = useAppContext();
     const [currentDocument, setCurrentDocument] = useState<any>(null);
     const [currentTemplate, setCurrentTemplate] = useState<any>(null);
@@ -91,6 +92,11 @@ const SubTitleBar = () => {
     const handleUpdate = async (e: any) => {
         e.preventDefault();
         if (!currentDocument) return;
+        // With autosave, Save means "save now" through the same queue.
+        if (saveControls) {
+            await saveControls.saveNow();
+            return;
+        }
         setIsDocumentLoading(true);
         const formData = new FormData();
         formData.append("document", JSON.stringify(currentDocument));

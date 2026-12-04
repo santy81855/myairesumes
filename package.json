@@ -9,7 +9,7 @@
         "lint": "next lint",
         "test": "node --test tests/*.test.cjs",
         "test:pdf-fidelity": "node tests/pdf-fidelity/run.mjs",
-        "test:browser": "node tests/download/run.mjs",
+        "test:browser": "node tests/download/run.mjs && node tests/autosave/run.mjs",
         "eval:ai": "node tests/ai-eval/run.mjs"
     },
     "dependencies": {

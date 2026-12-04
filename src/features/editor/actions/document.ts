@@ -433,6 +433,12 @@ export const updateResume = async (formData: any) => {
         prisma.user.findUnique({ where: { id: user.id }, select: { status: true } }),
     ]);
     if (!saved) return { error: UNKNOWN_ERROR };
+    // Autosave sends the version it edited; refuse if the document changed since
+    // (another tab or device) so nothing is silently overwritten.
+    const baseUpdatedAt = formData.get("baseUpdatedAt");
+    if (baseUpdatedAt && new Date(baseUpdatedAt).getTime() !== new Date(saved.updatedAt).getTime()) {
+        return { conflict: true, updatedAt: new Date(saved.updatedAt).toISOString() };
+    }
     const savedTemplate = (saved.information as any)?.template;
     if (!canUseTemplate(owner?.status, document.information?.template, savedTemplate)) {
         return { error: "That template is a premium template. Upgrade to use it." };
@@ -454,6 +460,7 @@ export const updateResume = async (formData: any) => {
     revalidateTag("currentResume");
     return {
         success: true,
+        updatedAt: new Date(updatedResume.updatedAt).toISOString(),
     };
 };
 
@@ -472,6 +479,12 @@ export const updateCoverLetter = async (formData: any) => {
         prisma.user.findUnique({ where: { id: user.id }, select: { status: true } }),
     ]);
     if (!saved) return { error: UNKNOWN_ERROR };
+    // Autosave sends the version it edited; refuse if the document changed since
+    // (another tab or device) so nothing is silently overwritten.
+    const baseUpdatedAt = formData.get("baseUpdatedAt");
+    if (baseUpdatedAt && new Date(baseUpdatedAt).getTime() !== new Date(saved.updatedAt).getTime()) {
+        return { conflict: true, updatedAt: new Date(saved.updatedAt).toISOString() };
+    }
     const savedTemplate = (saved.information as any)?.template;
     if (!canUseTemplate(owner?.status, document.information?.template, savedTemplate)) {
         return { error: "That template is a premium template. Upgrade to use it." };
@@ -493,6 +506,7 @@ export const updateCoverLetter = async (formData: any) => {
     revalidateTag("currentCoverLetter");
     return {
         success: true,
+        updatedAt: new Date(updatedCoverLetter.updatedAt).toISOString(),
     };
 };
 

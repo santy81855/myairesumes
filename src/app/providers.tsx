@@ -1,5 +1,13 @@
 "use client";
 import { createContext, useContext, useState, useEffect, useRef } from "react";
+import type { SaveStatus } from "@/features/editor/lib/autosave";
+
+export type SaveControls = {
+    status: SaveStatus;
+    saveNow: () => Promise<void>;
+    keepMine: () => Promise<void>;
+    loadLatest: () => void;
+};
 
 type Document = {
     id: string;
@@ -19,6 +27,8 @@ type AppContextType = {
     setIsDocumentLoading: React.Dispatch<boolean>;
     showComponentModal: Record<string, any>;
     setShowComponentModal: React.Dispatch<Record<string, any>>;
+    saveControls: SaveControls | null;
+    setSaveControls: React.Dispatch<React.SetStateAction<SaveControls | null>>;
 };
 
 const AppContext = createContext({} as AppContextType);
@@ -29,6 +39,7 @@ export const ResumeContext = ({ children }: { children: React.ReactNode }) => {
     const [isReordering, setIsReordering] = useState<boolean>(false);
     const [isDocumentLoading, setIsDocumentLoading] = useState<boolean>(false);
     const [isEditing, setIsEditing] = useState<boolean>(false);
+    const [saveControls, setSaveControls] = useState<SaveControls | null>(null);
     const [showComponentModal, setShowComponentModal] = useState<
         Record<string, any>
     >({});
@@ -77,6 +88,8 @@ export const ResumeContext = ({ children }: { children: React.ReactNode }) => {
                 setIsDocumentLoading,
                 showComponentModal,
                 setShowComponentModal,
+                saveControls,
+                setSaveControls,
             }}
         >
             {children}

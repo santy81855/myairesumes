@@ -37,8 +37,6 @@ const TitleBar = () => {
     const handleSave = async (e: any) => {
         e.preventDefault();
         if (!currentDocument) return;
-        // update the orderArray in the document
-        setIsDocumentLoading(true);
         const updatedDocument = {
             ...currentDocument,
             information: {
@@ -46,34 +44,9 @@ const TitleBar = () => {
                 documentName: inputValue,
             },
         };
-        // update the documentArray
-        const newDocumentArray = updateDocumentArray(
-            updatedDocument,
-            documentArray
-        );
-        setDocumentArray(newDocumentArray);
-        const formData = new FormData();
-        formData.append("document", JSON.stringify(updatedDocument));
-        try {
-            const response =
-                type === "resume"
-                    ? await updateResumeAction(formData)
-                    : await updateCoverLetterAction(formData);
-            if (response && "error" in response && response.error) {
-                throw new Error(response.error);
-            }
-            toast.success("Document name updated successfully.");
-            setIsEditing(false);
-            setIsDocumentLoading(false);
-        } catch (error) {
-            toast.error(
-                error instanceof Error && error.message
-                    ? error.message
-                    : "Error updating document name."
-            );
-            setIsEditing(false);
-            setIsDocumentLoading(false);
-        }
+        // Autosave saves the change; saving here directly would race with it.
+        setDocumentArray(updateDocumentArray(updatedDocument, documentArray));
+        setIsEditing(false);
     };
 
     return (
