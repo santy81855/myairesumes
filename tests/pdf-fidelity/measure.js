@@ -33,6 +33,9 @@ export function domLines(page) {
             let char = node.data[i];
             if (style.textTransform === "uppercase") char = char.toUpperCase();
             if (previous?.y === y) previous.str += char;
+            // pdfjs reports a line from its first visible glyph, so skip the
+            // advance of leading whitespace (it still shifts the glyphs after it).
+            else if (/\s/.test(char)) continue;
             else {
                 previous = {str: char, x: (rect.left - box.left) / scale, y, newElement: element !== lastElement};
                 lastElement = element;

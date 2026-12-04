@@ -12,23 +12,29 @@ import { domLines, lines } from "./measure";
 GlobalWorkerOptions.workerSrc = "/worker.mjs";
 const root = createRoot(document.querySelector("#root")!);
 let parsed: Awaited<ReturnType<typeof getDocument>["promise"]>;
+// FIDELITY_DOC: a real saved document JSON replaces the generated fixture.
+const load = (template: string, font: string, letter: boolean, overflow: boolean) => {
+    const custom = (window as any).customDoc;
+    return custom ? {...structuredClone(custom), currentPage: 1} : fixture(template, font, letter, overflow);
+};
 Object.assign(window, {
-    async prepare(template: string, font: string, letter: boolean) {
+    async prepare(template: string, font: string, letter: boolean, overflow: boolean) {
         registerPdfFonts();
-        const doc = fixture(template, font, letter);
+        const doc = load(template, font, letter, overflow);
         const registry = letter ? getAllCoverLetterTemplates : getAllResumeTemplates;
         const variants = registry(doc, false);
         const element = variants[template as keyof typeof variants].downloadComponent;
         const blob = await pdf(element).toBlob();
+        Object.assign(window, {lastPdf: blob});
         if (parsed) await parsed.destroy();
         parsed = await getDocument({data: await blob.arrayBuffer(), standardFontDataUrl: "/standard_fonts/"}).promise;
-        if (parsed.numPages !== 2) throw Error("Expected two PDF pages");
+        if (parsed.numPages !== doc.information.sectionOrder.length) throw Error("Unexpected PDF page count");
     },
-    async measure(template: string, font: string, letter: boolean, number: number) {
-        const doc = fixture(template, font, letter);
+    async measure(template: string, font: string, letter: boolean, overflow: boolean, number: number) {
+        const doc = load(template, font, letter, overflow);
         doc.currentPage = doc.information.currentPage = number;
         Object.assign(window, {fixtureContext: {documentArray: [doc], setDocumentArray() {}}});
-        flushSync(() => root.render(<DocumentContainer key={[template,font,letter,number].join("-")}
+        flushSync(() => root.render(<DocumentContainer key={[template,font,letter,overflow,number].join("-")}
             document={doc} type={letter ? "cover-letter" : "resume"}/>));
         await new Promise(requestAnimationFrame);
         await document.fonts.ready;

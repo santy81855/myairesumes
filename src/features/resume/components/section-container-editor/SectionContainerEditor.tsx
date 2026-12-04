@@ -32,6 +32,7 @@ const SectionContainerEditor = ({
     return (
         <div
             className={styles.container}
+            data-pdf-wrapper=""
             style={
                 !isReordering
                     ? isEditing
