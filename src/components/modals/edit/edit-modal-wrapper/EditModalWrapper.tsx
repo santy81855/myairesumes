@@ -20,6 +20,8 @@ import {
     getResume,
     createAICompletionRequest,
 } from "@/features/editor";
+import { cleanAIOutput, readTextStream } from "@/features/editor/lib/aiOutput";
+import type { AISelectedItem } from "@/features/editor/lib/ai";
 import { useAppContext } from "@/app/providers";
 import { formatDateMonYear, formatDateMonthYear } from "@/lib/date";
 import LoadingScreen from "@/components/loading-screen/LoadingScreen";
@@ -55,6 +57,8 @@ type AIButtonsProps = {
     setBulletPointList?: any;
     array: string[];
     bulletIndex?: number;
+    /** The experience/project entry this field belongs to, from the form state. */
+    selectedItem?: AISelectedItem;
 };
 
 const getAIErrorMessage = async (response: Response) => {
@@ -810,25 +814,35 @@ const AIButtons = ({
     setBulletPointList,
     bulletIndex,
     array,
+    selectedItem,
 }: AIButtonsProps) => {
-    const handleGenerate = async (e: any) => {
-        e.preventDefault();
+    // One code path for Generate and Enhance: clear the field, stream the answer
+    // into it, then replace it with the cleaned final text (or restore on error).
+    const runAI = async (operation: "generate" | "enhance") => {
         const initialText = text;
-        if (!setText) {
-            const updatedBulletPoints = [...(bulletPointList as string[])];
-            updatedBulletPoints[bulletIndex as number] = "";
-            setBulletPointList(updatedBulletPoints);
-        } else if (setText) {
-            setText("");
-        }
+        const setField = (value: string | ((prev: string) => string)) => {
+            if (setText) {
+                setText(value as any);
+                return;
+            }
+            setBulletPointList((prev: string[]) => {
+                const updatedBulletPoints = [...prev];
+                const current = updatedBulletPoints[bulletIndex as number];
+                updatedBulletPoints[bulletIndex as number] =
+                    typeof value === "function" ? value(current) : value;
+                return updatedBulletPoints;
+            });
+        };
+        setField("");
         const aiRequest = createAICompletionRequest({
             documentId: document.id,
             promptId,
-            operation: "generate",
+            operation,
             desiredWords: length,
             currentText: initialText,
             positionTitle,
             existingItems: array,
+            selectedItem,
         });
         setIsLoading(true);
         try {
@@ -844,111 +858,32 @@ const AIButtons = ({
             }
             const reader = response.body?.getReader();
             if (!reader) throw new Error("The AI response was empty");
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                let stringChunk = new TextDecoder().decode(value);
-                if (!setText) {
-                    setBulletPointList((prev: string[]) => {
-                        const updatedBulletPoints = [...prev];
-                        updatedBulletPoints[bulletIndex as number] =
-                            updatedBulletPoints[bulletIndex as number] +
-                            stringChunk;
-                        return updatedBulletPoints;
-                    });
-                } else if (setText) {
-                    setText((prev) => prev + stringChunk);
-                }
-            }
+            const full = await readTextStream(reader, (piece) =>
+                setField((prev) => prev + piece)
+            );
+            setField(cleanAIOutput(aiRequest.promptId, full));
         } catch (error) {
-            if (!setText) {
-                setBulletPointList((prev: string[]) => {
-                    const updatedBulletPoints = [...prev];
-                    updatedBulletPoints[bulletIndex as number] = initialText;
-                    return updatedBulletPoints;
-                });
-            } else if (setText) {
-                setText(initialText);
-            }
+            setField(initialText);
             toast.error(
                 error instanceof Error
                     ? error.message
-                    : "An error occurred while generating a response."
+                    : `An error occurred while ${
+                          operation === "enhance" ? "enhancing this text" : "generating a response"
+                      }.`
             );
         } finally {
             setIsLoading(false);
         }
     };
 
-    const handleEnhance = async (e: any) => {
+    const handleGenerate = (e: any) => {
         e.preventDefault();
-        const initialText = text;
-        if (!setText) {
-            setBulletPointList((prev: string[]) => {
-                const updatedBulletPoints = [...prev];
-                updatedBulletPoints[bulletIndex as number] = "";
-                return updatedBulletPoints;
-            });
-        } else if (setText) {
-            setText("");
-        }
-        const aiRequest = createAICompletionRequest({
-            documentId: document.id,
-            promptId,
-            operation: "enhance",
-            desiredWords: length,
-            currentText: initialText,
-            positionTitle,
-            existingItems: array,
-        });
-        setIsLoading(true);
-        try {
-            const response = await fetch("/api/completion", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify(aiRequest),
-            });
-            if (!response.ok) {
-                throw new Error(await getAIErrorMessage(response));
-            }
-            const reader = response.body?.getReader();
-            if (!reader) throw new Error("The AI response was empty");
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-                let stringChunk = new TextDecoder().decode(value);
-                if (!setText) {
-                    setBulletPointList((prev: string[]) => {
-                        const updatedBulletPoints = [...prev];
-                        updatedBulletPoints[bulletIndex as number] =
-                            updatedBulletPoints[bulletIndex as number] +
-                            stringChunk;
-                        return updatedBulletPoints;
-                    });
-                } else if (setText) {
-                    setText((prev) => prev + stringChunk);
-                }
-            }
-        } catch (error) {
-            if (!setText) {
-                setBulletPointList((prev: string[]) => {
-                    const updatedBulletPoints = [...prev];
-                    updatedBulletPoints[bulletIndex as number] = initialText;
-                    return updatedBulletPoints;
-                });
-            } else if (setText) {
-                setText(initialText);
-            }
-            toast.error(
-                error instanceof Error
-                    ? error.message
-                    : "An error occurred while enhancing this text."
-            );
-        } finally {
-            setIsLoading(false);
-        }
+        runAI("generate");
+    };
+
+    const handleEnhance = (e: any) => {
+        e.preventDefault();
+        runAI("enhance");
     };
 
     return (
@@ -2363,6 +2298,15 @@ const Experience = ({
                                             </h4>
                                         ) : (
                                             <AIButtons
+                                                selectedItem={{
+                                                    company: companyName,
+                                                    position,
+                                                    startDate,
+                                                    endDate: isCurrent ? "Present" : endDate,
+                                                    current: isCurrent,
+                                                    summary,
+                                                    bullets: bulletPoints,
+                                                }}
                                                 promptId="experienceSummary"
                                                 document={document}
                                                 isLoading={isLoading}
@@ -2409,6 +2353,15 @@ const Experience = ({
                                                     </h4>
                                                 ) : (
                                                     <AIButtons
+                                                        selectedItem={{
+                                                            company: companyName,
+                                                            position,
+                                                            startDate,
+                                                            endDate: isCurrent ? "Present" : endDate,
+                                                            current: isCurrent,
+                                                            summary,
+                                                            bullets: bulletPoints,
+                                                        }}
                                                         promptId="experienceBullet"
                                                         document={document}
                                                         isLoading={isLoading}
@@ -2794,6 +2747,15 @@ const Experience = ({
                                                 </h4>
                                             ) : (
                                                 <AIButtons
+                                                    selectedItem={{
+                                                        company: companyName,
+                                                        position,
+                                                        startDate,
+                                                        endDate: isCurrent ? "Present" : endDate,
+                                                        current: isCurrent,
+                                                        summary,
+                                                        bullets: bulletPoints,
+                                                    }}
                                                     promptId="experienceSummary"
                                                     document={document}
                                                     isLoading={isLoading}
@@ -2846,6 +2808,15 @@ const Experience = ({
                                                             </h4>
                                                         ) : (
                                                             <AIButtons
+                                                                selectedItem={{
+                                                                    company: companyName,
+                                                                    position,
+                                                                    startDate,
+                                                                    endDate: isCurrent ? "Present" : endDate,
+                                                                    current: isCurrent,
+                                                                    summary,
+                                                                    bullets: bulletPoints,
+                                                                }}
                                                                 promptId="experienceBullet"
                                                                 document={
                                                                     document
@@ -4187,6 +4158,11 @@ const Project = ({
                                             Project Summary
                                         </label>
                                         <AIButtons
+                                            selectedItem={{
+                                                name: projectName,
+                                                summary: projectSummary,
+                                                bullets: projectBullets,
+                                            }}
                                             promptId="projectSummary"
                                             document={document}
                                             isLoading={isLoading}
@@ -4403,6 +4379,11 @@ const Project = ({
                                                 Project Summary
                                             </label>
                                             <AIButtons
+                                                selectedItem={{
+                                                    name: projectName,
+                                                    summary: projectSummary,
+                                                    bullets: projectBullets,
+                                                }}
                                                 promptId="projectSummary"
                                                 document={document}
                                                 isLoading={isLoading}

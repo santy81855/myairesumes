@@ -6,7 +6,11 @@ import {
     createAICompletionRequest,
     type AIPromptId,
 } from "@/features/editor/lib/ai";
-import { buildAIMessages } from "@/features/editor/lib/aiPrompt";
+import {
+    AI_MODEL,
+    aiGenerationSettings,
+    buildAIMessages,
+} from "@/features/editor/lib/aiPrompt";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -37,6 +41,7 @@ export async function POST(request: Request) {
             currentText: body.currentText,
             positionTitle: body.positionTitle,
             existingItems: body.existingItems,
+            selectedItem: body.selectedItem,
         });
 
         if (!completionRequest.documentId) {
@@ -74,9 +79,12 @@ export async function POST(request: Request) {
         });
 
         const openai = new OpenAI({ apiKey: process.env.OPEN_AI_API_KEY });
+        const settings = aiGenerationSettings(completionRequest.promptId);
         const response = await openai.chat.completions.create({
-            model: "gpt-4.1-mini",
+            model: AI_MODEL,
             messages,
+            temperature: settings.temperature,
+            max_tokens: settings.maxTokens,
             stream: true,
         });
 
