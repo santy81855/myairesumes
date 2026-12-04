@@ -29,6 +29,8 @@ jobs:
         run: npm test
       - name: Install Chromium for the editor-vs-PDF test
         run: npx playwright-core install --with-deps chromium-headless-shell
+      - name: Browser tests
+        run: npm run test:browser
       - name: Editor vs PDF fidelity
         run: npm run test:pdf-fidelity
       - name: Upload fidelity screenshots
