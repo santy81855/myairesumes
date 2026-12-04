@@ -13,15 +13,7 @@ import "react-toastify/dist/ReactToastify.css";
 import { useAppContext } from "@/app/providers";
 import { useEffect, useState } from "react";
 import { useParams, useRouter, permanentRedirect } from "next/navigation";
-// import PDFDownloadLink dynamically to avoid SSR
-import dynamic from "next/dynamic";
-const PDFDownloadLink = dynamic(
-    () => import("@react-pdf/renderer").then((mod) => mod.PDFDownloadLink),
-    {
-        ssr: false,
-        loading: () => <></>,
-    }
-);
+import DownloadButton from "@/features/editor/components/download-button/DownloadButton";
 import {
     updateResumeAction,
     updateCoverLetterAction,
@@ -277,24 +269,12 @@ const SubTitleBar = () => {
                                 <p>Save</p>
                             </button>
                         </form>
-                        <PDFDownloadLink
-                            document={currentTemplate}
+                        <DownloadButton
+                            className={styles.iconContainer}
+                            icon={downloadIcon}
                             fileName={`${currentDocument.information.documentName}.pdf`}
-                        >
-                            {({ blob, url, loading, error }) =>
-                                loading ? (
-                                    ""
-                                ) : (
-                                    <button
-                                        className={styles.iconContainer}
-                                        title="download"
-                                    >
-                                        {downloadIcon}
-                                        <p>Download</p>
-                                    </button>
-                                )
-                            }
-                        </PDFDownloadLink>
+                            getDocument={() => currentTemplate}
+                        />
                     </section>
                 </>
             )}
