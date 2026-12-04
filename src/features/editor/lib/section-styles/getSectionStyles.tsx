@@ -30,7 +30,7 @@ const getSectionStyles = (data: {
 
     const family = resumeFontFamily(font);
 
-    return StyleSheet.create({
+    const base = StyleSheet.create({
         opacity80: {
             opacity: 0.8,
         },
@@ -479,6 +479,26 @@ const getSectionStyles = (data: {
             height: fontSize / 20,
         },
     });
+    return applyTemplateStyles(base, template, fontSize);
+};
+
+/** Spacing differences of the newer templates; everything else is shared. */
+const applyTemplateStyles = (base: any, template: string, fontSize: number) => {
+    switch (template) {
+        case "timeline":
+            // Entries carry their own bottom padding so the rail line stays continuous.
+            return { ...base, arrayContainer: { ...base.arrayContainer, gap: 0 } };
+        case "compact":
+            return {
+                ...base,
+                sectionContainer: { ...base.sectionContainer, gap: fontSize / 4 },
+                arrayContainer: { ...base.arrayContainer, gap: fontSize / 2 },
+                arrayItem: { ...base.arrayItem, gap: fontSize / 4 },
+                bulletItemContainer: { ...base.bulletItemContainer, gap: fontSize / 8 },
+            };
+        default:
+            return base;
+    }
 };
 
 export default getSectionStyles;

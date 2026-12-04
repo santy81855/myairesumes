@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import textkitAliases from "../../src/lib/pdf/textkitAliases.js";
 
 const dir = "tests/pdf-fidelity";
+const RESUME_TEMPLATES = ["basic","fresh","impact","luminary","nexus","nova","sharp","triumph","velocity","vivid","ledger","timeline","executive","compact"];
 // Known differences: pages still too full after react-pdf squeezes the sections.
 // react-pdf re-lays some squeezed Text boxes into their shrunk height and drops
 // lines that no longer fit (textkit typesetter, sliceAtHeight); the editor draws
@@ -76,13 +77,13 @@ try {
     if (custom) {
         cases.push([custom.information.template, custom.information.font, false, false]);
     } else {
-        for (const template of ["basic","fresh","impact","luminary","nexus","nova","sharp","triumph","velocity","vivid"]) {
+        for (const template of RESUME_TEMPLATES) {
             for (const font of ["Times-Roman","Helvetica","Courier"]) cases.push([template,font,false,false]);
         }
         const fonts = ["Times-Roman","Helvetica","Courier"];
         for (const template of ["basic","fresh"]) for (const font of fonts) cases.push([template,font,true,false]);
         // Every template and font also gets a page that overflows, where react-pdf squeezes sections.
-        for (const template of ["basic","fresh","impact","luminary","nexus","nova","sharp","triumph","velocity","vivid"]) {
+        for (const template of RESUME_TEMPLATES) {
             for (const font of fonts) cases.push([template,font,false,true]);
         }
         for (const template of ["basic","fresh"]) for (const font of fonts) cases.push([template,font,true,true]);
@@ -90,11 +91,15 @@ try {
     for (const args of cases) {
         const [template,font,letter,overflow] = args;
         const name = [letter ? "letter" : "resume",template,font,overflow && "overflow"].filter(Boolean).join("-");
+        // FIDELITY_ONLY=<regex>: run only matching cases (e.g. "ledger|timeline").
+        if (process.env.FIDELITY_ONLY && !new RegExp(process.env.FIDELITY_ONLY).test(name)) continue;
         total++;
         const diffs = [];
         await page.evaluate(args => window.prepare(...args), args);
         for (const number of (custom ? custom.information.sectionOrder.map((_, i) => i + 1) : [1,2])) {
             const {editor,exported} = await page.evaluate(args => window.measure(...args), [...args,number]);
+            // FIDELITY_DUMP=1: print every line's editor/PDF positions (for debugging one case).
+            if (process.env.FIDELITY_DUMP) editor.forEach((e, i) => console.log(`  p${number} ${i + 1} dy=${exported[i] ? (e.y - exported[i].y).toFixed(2) : "-"} dx=${exported[i] ? (e.x - exported[i].x).toFixed(2) : "-"} ${JSON.stringify(e.str.slice(0, 50))}`));
             let fail = false;
             const offsets = [];
             for (let i=0; i<Math.max(editor.length,exported.length); i++) {
@@ -124,7 +129,8 @@ try {
                     diffs.push('  p'+number+' drift '+drift.toFixed(3)+'pt from top to bottom of the page');
                 }
             }
-            if (fail) {
+            // FIDELITY_SHOTS=1: also save screenshots of passing cases.
+            if (fail || process.env.FIDELITY_SHOTS) {
                 await page.locator("#root section section").first().screenshot({path: out+'/'+name+'-'+number+'-editor.png'});
                 const png = await page.evaluate(n => window.raster(n),number);
                 await writeFile(out+'/'+name+'-'+number+'-pdf.png',Buffer.from(png,"base64"));

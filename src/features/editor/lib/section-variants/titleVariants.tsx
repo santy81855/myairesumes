@@ -1,5 +1,6 @@
 "use client";
 import { Text, View } from "@react-pdf/renderer";
+import { newTemplateTitle } from "./newTemplateSections";
 
 const getSectionTitleComponent = (data: {
     document: any;
@@ -253,6 +254,11 @@ const getSectionTitleComponent = (data: {
                     </Text>
                 </>
             );
+        case "ledger":
+        case "timeline":
+        case "executive":
+        case "compact":
+            return newTemplateTitle(data);
         default:
             return "Section Title";
     }
