@@ -35,6 +35,7 @@ model User {
     resume             Resume[]
     coverLetter        CoverLetter[]
     job                Job[]
+    aiFeedback         AIFeedback[]
 }
 
 model Session {
@@ -140,4 +141,19 @@ model RateLimitHit {
     createdAt DateTime @default(now())
 
     @@index([key, createdAt])
+}
+
+/// Thumbs up/down on AI-written text, to see which prompts need work.
+model AIFeedback {
+    id        String   @id @default(cuid())
+    userId    String
+    promptId  String
+    operation String
+    rating    Int
+    output    String
+    createdAt DateTime @default(now())
+    user      User     @relation(references: [id], fields: [userId], onDelete: Cascade)
+
+    @@index([promptId, createdAt])
+    @@index([userId])
 }

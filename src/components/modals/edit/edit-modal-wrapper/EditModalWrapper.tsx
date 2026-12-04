@@ -20,6 +20,7 @@ import {
     createAICompletionRequest,
 } from "@/features/editor";
 import { cleanAIOutput, readTextStream } from "@/features/editor/lib/aiOutput";
+import AIFeedback, { type Generation } from "@/features/editor/components/ai-feedback/AIFeedback";
 import type { AISelectedItem } from "@/features/editor/lib/ai";
 import { useAppContext } from "@/app/providers";
 import { formatDateMonYear, formatDateMonthYear } from "@/lib/date";
@@ -815,10 +816,12 @@ const AIButtons = ({
     array,
     selectedItem,
 }: AIButtonsProps) => {
+    const [generation, setGeneration] = useState<Generation | null>(null);
     // One code path for Generate and Enhance: clear the field, stream the answer
     // into it, then replace it with the cleaned final text (or restore on error).
     const runAI = async (operation: "generate" | "enhance") => {
         const initialText = text;
+        setGeneration(null);
         const setField = (value: string | ((prev: string) => string)) => {
             if (setText) {
                 setText(value as any);
@@ -860,7 +863,9 @@ const AIButtons = ({
             const full = await readTextStream(reader, (piece) =>
                 setField((prev) => prev + piece)
             );
-            setField(cleanAIOutput(aiRequest.promptId, full));
+            const output = cleanAIOutput(aiRequest.promptId, full);
+            setField(output);
+            setGeneration({ promptId: aiRequest.promptId, operation, output });
             const remaining = Number(response.headers.get("X-AI-Remaining"));
             if (response.headers.has("X-AI-Remaining") && remaining <= 5) {
                 toast.info(
@@ -896,6 +901,7 @@ const AIButtons = ({
 
     return (
         <form className={styles.aiButtonContainer} onSubmit={handleGenerate}>
+            {generation && !isLoading && <AIFeedback key={generation.output} generation={generation} />}
             <button
                 title="Enhance with AI"
                 className={`${styles.aiButton} ${styles.enhance}`}

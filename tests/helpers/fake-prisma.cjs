@@ -69,6 +69,7 @@ function createFakePrisma(seed = {}) {
         subscription: model("subscription"), rateLimitHit: model("rateLimitHit"),
         emailVerificationCode: model("emailVerificationCode"), emailVerificationToken: model("emailVerificationToken"),
         passwordResetToken: model("passwordResetToken"), session: model("session"),
+        aIFeedback: model("aIFeedback"), resumeVersion: model("resumeVersion"),
         async $transaction(work) { return typeof work === "function" ? work(prisma) : Promise.all(work); },
     };
     return prisma;
