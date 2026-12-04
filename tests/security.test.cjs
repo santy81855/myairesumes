@@ -16,10 +16,10 @@ const resetDb = () => {
               numberJobs: 1, numImageUploads: 0, imageUrl: "", basicInfo: { skills: [{ skill: "Go" }], work: [] } },
         ],
         resume: [
-            { id: "r-alice", userId: "alice", jobId: null, information: { template: "basic", title: "A" } },
-            { id: "r-bob", userId: "bob", jobId: "j-bob", information: { template: "nova", title: "B" } },
+            { id: "r-alice", userId: "alice", jobId: null, updatedAt: new Date("2026-12-01T00:00:00Z"), information: { template: "basic", title: "A" } },
+            { id: "r-bob", userId: "bob", jobId: "j-bob", updatedAt: new Date("2026-12-01T00:00:00Z"), information: { template: "nova", title: "B" } },
         ],
-        coverLetter: [{ id: "c-bob", userId: "bob", jobId: null, information: { template: "basic" } }],
+        coverLetter: [{ id: "c-bob", userId: "bob", jobId: null, updatedAt: new Date("2026-12-01T00:00:00Z"), information: { template: "basic" } }],
         job: [{ id: "j-bob", userId: "bob", companyName: "Acme", jobName: "Dev", information: {} }],
         subscription: [{ userId: "bob", stripeSubscriptionId: "sub_1", status: "active" }],
     });
@@ -338,4 +338,27 @@ test("every page is served with security headers", async () => {
     assert.match(names["strict-transport-security"], /max-age=\d+/);
     assert.ok(names["referrer-policy"]);
     assert.ok(names["permissions-policy"]);
+});
+
+// ---------- autosave support ----------
+const T0 = new Date("2026-12-01T10:00:00.000Z");
+const saveForm = (document, baseUpdatedAt) => ({
+    get: (key) => (key === "document" ? JSON.stringify(document) : key === "baseUpdatedAt" ? baseUpdatedAt ?? null : null),
+});
+
+test("saving returns the new updatedAt", async () => {
+    prisma.resume.rows[0].updatedAt = T0;
+    const result = await editor().updateResume(saveForm({ id: "r-alice", information: { template: "basic", title: "A2" } }, T0.toISOString()));
+    assert.ok(result.success);
+    assert.ok(new Date(result.updatedAt) > T0);
+});
+
+test("a save based on an outdated version is refused as a conflict", async () => {
+    prisma.resume.rows[0].updatedAt = T0;
+    const stale = "2026-11-01T00:00:00.000Z";
+    const result = await editor().updateResume(saveForm({ id: "r-alice", information: { template: "basic", title: "stale" } }, stale));
+    assert.equal(result.conflict, true);
+    assert.equal(prisma.resume.rows[0].information.title, "A");
+    const forced = await editor().updateResume(saveForm({ id: "r-alice", information: { template: "basic", title: "forced" } }));
+    assert.ok(forced.success, "saving without a base version (manual overwrite) still works");
 });

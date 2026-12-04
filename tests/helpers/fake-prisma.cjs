@@ -35,6 +35,7 @@ function createFakePrisma(seed = {}) {
                 record("update", args);
                 const row = rows.find((r) => matches(r, args.where));
                 if (!row) throw new Error(`${name}.update: record not found`);
+                if ("updatedAt" in row) row.updatedAt = new Date(row.updatedAt.getTime() + 1000);
                 for (const [key, value] of Object.entries(args.data)) {
                     if (value && typeof value === "object" && "increment" in value) row[key] = (row[key] || 0) + value.increment;
                     else if (value && typeof value === "object" && "decrement" in value) row[key] = (row[key] || 0) - value.decrement;

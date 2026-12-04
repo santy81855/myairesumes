@@ -33,7 +33,7 @@ Object.assign(window, {
     async measure(template: string, font: string, letter: boolean, overflow: boolean, number: number) {
         const doc = load(template, font, letter, overflow);
         doc.currentPage = doc.information.currentPage = number;
-        Object.assign(window, {fixtureContext: {documentArray: [doc], setDocumentArray() {}}});
+        Object.assign(window, {fixtureContext: {documentArray: [doc], setDocumentArray() {}, setSaveControls() {}}});
         flushSync(() => root.render(<DocumentContainer key={[template,font,letter,overflow,number].join("-")}
             document={doc} type={letter ? "cover-letter" : "resume"}/>));
         await new Promise(requestAnimationFrame);

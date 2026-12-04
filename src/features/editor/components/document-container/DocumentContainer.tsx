@@ -1,7 +1,15 @@
 "use client";
 import ScaledPage from "@/features/editor/components/scaled-page/ScaledPage";
 import styles from "./DocumentContainer.module.css";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { decideInitialDocument } from "@/features/editor/lib/autosave";
+import { readSync, writeSync } from "@/features/editor/lib/documentSync";
+import { useAutosave } from "@/features/editor/hooks/useAutosave";
+import {
+    updateResume as updateResumeAction,
+    updateCoverLetter as updateCoverLetterAction,
+} from "@/features/editor/actions/document";
+import DraftBanner from "@/features/editor/components/draft-banner/DraftBanner";
 import { useAppContext } from "@/app/providers";
 import LoadingScreen from "@/components/loading-screen/LoadingScreen";
 import { DndProvider } from "react-dnd";
@@ -26,8 +34,10 @@ const DocumentContainer = ({ document, type }: DocumentContainerProps) => {
     const showEditModal = searchParams.get("edit") || null;
     //  const search = searchParams.get('search')
     const id = document.id;
-    const { documentArray, setDocumentArray, isDocumentLoading } =
+    const { documentArray, setDocumentArray, isDocumentLoading, setSaveControls } =
         useAppContext();
+    const serverUpdatedAt = new Date(document.updatedAt ?? 0).toISOString();
+    const [opened, setOpened] = useState<{ savedHash?: string; draft?: any } | null>(null);
     const [currentDocument, setCurrentDocument] = useState<any>(null);
     const [currentTemplate, setCurrentTemplate] = useState<any>(null);
 
@@ -70,31 +80,99 @@ const DocumentContainer = ({ document, type }: DocumentContainerProps) => {
         }
     }, [documentArray]);
 
+    // Decide which version to open. Reads localStorage directly: this effect runs before
+    // the provider has loaded the stored array into context.
     useEffect(() => {
-        // add the document to the document array if it is not already there
-        const tempArray = [...documentArray];
-        if (!tempArray.some((document: any) => document.id === id)) {
-            tempArray.push({
-                id,
-                currentPage: 1,
-                information: document.information,
-            });
-            setCurrentDocument({
-                id,
-                currentPage: 1,
-                information: document.information,
-            });
-            setDocumentArray(tempArray);
+        let stored: any[] = [];
+        try {
+            stored = JSON.parse(window.localStorage.getItem("documentArray") || "[]");
+        } catch {}
+        const local = stored.find((d: any) => d.id === id);
+        const sync = readSync(id);
+        const decision = decideInitialDocument({
+            server: { information: document.information, updatedAt: serverUpdatedAt },
+            local,
+            sync,
+        });
+        const serverEntry = { id, currentPage: 1, information: document.information };
+        let draft = decision === "conflict" ? local.information : undefined;
+        if (decision === "local") {
+            setOpened({ savedHash: sync!.savedHash });
         } else {
-            const updatedDocument = documentArray.find(
-                (document) => document.id === id
-            );
-            setCurrentDocument(updatedDocument);
+            // Show the saved version. A conflicting local copy is kept as a draft the
+            // user can restore; it survives reloads until they choose.
+            if (!draft && sync?.draft && sync.serverUpdatedAt === serverUpdatedAt) draft = sync.draft;
+            writeSync(id, draft ? { savedHash: "", serverUpdatedAt, draft } : undefined);
+            setOpened({ draft });
         }
+        const entry = decision === "local" ? local : serverEntry;
+        const next = [...stored.filter((d: any) => d.id !== id), entry];
+        try {
+            window.localStorage.setItem("documentArray", JSON.stringify(next));
+        } catch {}
+        // The documentArray effect above then shows this entry.
+        setDocumentArray(next);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    const save = useCallback(
+        async (doc: { id: string; information: unknown }, baseUpdatedAt?: string) => {
+            const formData = new FormData();
+            formData.append("document", JSON.stringify(doc));
+            if (baseUpdatedAt) formData.append("baseUpdatedAt", baseUpdatedAt);
+            return type === "resume" ? updateResumeAction(formData) : updateCoverLetterAction(formData);
+        },
+        [type]
+    );
+
+    const autosave = useAutosave({
+        id,
+        information: currentDocument?.information,
+        ready: opened !== null && !!currentDocument,
+        savedHash: opened?.savedHash,
+        baseUpdatedAt: serverUpdatedAt,
+        save,
+    });
+
+    const replaceInformation = (information: any) => {
+        const entry = { id, currentPage: 1, information };
+        setDocumentArray(documentArray.map((d: any) => (d.id === id ? entry : d)));
+    };
+
+    const loadLatest = () => {
+        // Drop this device's copy and reload the saved version from the server.
+        writeSync(id, undefined);
+        try {
+            const stored = JSON.parse(window.localStorage.getItem("documentArray") || "[]");
+            window.localStorage.setItem("documentArray", JSON.stringify(stored.filter((d: any) => d.id !== id)));
+        } catch {}
+        window.location.reload();
+    };
+
+    useEffect(() => {
+        setSaveControls({
+            status: autosave.status,
+            saveNow: autosave.saveNow,
+            keepMine: autosave.keepMine,
+            loadLatest,
+        });
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [autosave.status]);
+    useEffect(() => () => setSaveControls(null), [setSaveControls]);
+
+    const resolveDraft = (restore: boolean) => {
+        const draft = opened?.draft;
+        writeSync(id, undefined);
+        setOpened((prev) => ({ ...prev, draft: undefined }));
+        // Restoring makes the draft the current content; autosave then saves it.
+        if (restore && draft) replaceInformation(draft);
+    };
 
     return (
         <>
+            {opened?.draft && (
+                <DraftBanner onRestore={() => resolveDraft(true)} onDiscard={() => resolveDraft(false)} />
+            )}
             <section className={styles.documentContainer}>
                 <section className={styles.document}>
                     {(isDocumentLoading || !currentDocument) && (
