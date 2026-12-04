@@ -1,4 +1,4 @@
-import { send } from "@/actions/email";
+import { send } from "@/lib/email";
 
 export const sendEmailVerificationCode = async ({
     email,

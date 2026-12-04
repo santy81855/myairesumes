@@ -34,13 +34,8 @@ export { default as getClosingVariants } from "./lib/section-variants/closingVar
 export { default as getBodyVariants } from "./lib/section-variants/bodyVariants";
 export {
     updateDocumentArray,
-    getResume,
-    getCoverLetter,
     initializeNewResume,
     initializeNewCoverLetter,
-    getAllUserJobs,
-    getAllUserResumes,
-    getAllUserCoverLetters,
     getAllResumeTemplates,
     getAllCoverLetterTemplates,
     updateDocument,

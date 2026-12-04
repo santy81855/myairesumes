@@ -10,7 +10,7 @@ import {
 } from "@/components/icons/iconSVG";
 import { motion, AnimatePresence } from "framer-motion";
 import FaqComponentLandingPage from "@/components/landing-page/faq-section/FaqComponent";
-import { send } from "@/actions/email";
+import { sendContactMessage } from "@/actions/email";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import LoadingScreen from "@/components/loading-screen/LoadingScreen";
@@ -97,19 +97,20 @@ const ContactUs = ({ user }: ContactUsProps) => {
         e.preventDefault();
         setLoading(true);
         try {
-            await send({
-                email,
-                firstName: "",
-                lastName: "",
-                subject,
-                type: "general-message",
-                content: message,
-            });
+            const result = await sendContactMessage({ email, subject, message });
+            if ("error" in result && result.error) {
+                // Keep what they typed so they can fix it or retry later.
+                toast.error(result.error);
+                setLoading(false);
+                return;
+            }
             toast.success(
                 "Message sent! We will get back to you as soon as possible."
             );
         } catch (e) {
             toast.error("Message failed to send");
+            setLoading(false);
+            return;
         }
         setLoading(false);
         setPage(0);

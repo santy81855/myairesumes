@@ -1,45 +1,15 @@
-import { prisma } from "@/lib/prisma";
+import { validateRequest } from "@/features/authentication/lib/auth";
+import * as data from "@/lib/data";
+
+export const dynamic = "force-dynamic";
+
+const json = (body: unknown, status = 200) => Response.json(body, { status });
 
 export async function GET(request: Request) {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get("userId");
-    const resumeId = searchParams.get("resumeId");
-    if (!userId) {
-        return new Response(JSON.stringify({ error: "No userId provided" }), {
-            status: 400,
-        });
-    }
-    if (!resumeId) {
-        return new Response(JSON.stringify({ error: "No resumeId provided" }), {
-            status: 400,
-        });
-    }
-    try {
-        const resume = await prisma.resume.findFirst({
-            where: {
-                id: resumeId,
-            },
-        });
-        if (!resume) {
-            return new Response(
-                JSON.stringify({
-                    error: "No resume found.",
-                }),
-                { status: 404 }
-            );
-        }
-        if (resume.userId !== userId) {
-            return new Response(
-                JSON.stringify({
-                    error: "Unauthorized",
-                }),
-                { status: 401 }
-            );
-        }
-        return new Response(JSON.stringify(resume), { status: 200 });
-    } catch (error: unknown) {
-        return new Response(JSON.stringify({ error: "An error occurred" }), {
-            status: 500,
-        });
-    }
+    const { user } = await validateRequest();
+    if (!user) return json({ error: "Unauthorized" }, 401);
+    const resumeId = new URL(request.url).searchParams.get("resumeId");
+    if (!resumeId) return json({ error: "No resumeId provided" }, 400);
+    const resume = await data.getResume(user.id, resumeId);
+    return resume ? json(resume) : json({ error: "Resume not found" }, 404);
 }

@@ -17,7 +17,6 @@ import {
 } from "@/components/icons/iconSVG";
 import {
     updateDocumentArray,
-    getResume,
     createAICompletionRequest,
 } from "@/features/editor";
 import { cleanAIOutput, readTextStream } from "@/features/editor/lib/aiOutput";
@@ -862,6 +861,15 @@ const AIButtons = ({
                 setField((prev) => prev + piece)
             );
             setField(cleanAIOutput(aiRequest.promptId, full));
+            const remaining = Number(response.headers.get("X-AI-Remaining"));
+            if (response.headers.has("X-AI-Remaining") && remaining <= 5) {
+                toast.info(
+                    remaining === 0
+                        ? "That was your last AI generation for today."
+                        : `${remaining} AI generation${remaining === 1 ? "" : "s"} left today.`,
+                    { toastId: "ai-remaining" }
+                );
+            }
         } catch (error) {
             setField(initialText);
             toast.error(

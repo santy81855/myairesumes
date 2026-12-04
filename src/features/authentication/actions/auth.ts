@@ -2,7 +2,15 @@
 import { stripe } from "@/lib/stripe";
 import { redirect } from "next/navigation";
 import { validateRequest, lucia } from "@/features/authentication/lib/auth";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { authRateLimits, checkRateLimit, clientIp, formatWait } from "@/lib/rateLimit";
+
+/** An error message if this request is over a limit, otherwise null. */
+const rateLimited = async (limits: Parameters<typeof checkRateLimit>[0]) => {
+    const rate = await checkRateLimit(limits);
+    return rate.ok ? null : `Too many attempts. Try again in ${formatWait(rate.retryAfterSeconds)}.`;
+};
+const requestIp = () => clientIp(headers());
 import { ActionResult } from "@/types";
 import { prisma } from "@/lib/prisma";
 import bcrypt from "bcrypt";
@@ -25,6 +33,8 @@ export const validateEmailVerificationCode = async (code: string) => {
             error: "Please log in to verify your email.",
         };
     }
+    const codeLimit = await rateLimited([{ key: `verify-code:${user.id}`, limit: 10, windowMs: 15 * 60_000 }]);
+    if (codeLimit) return { error: codeLimit };
     const storedCode = await prisma.$transaction(async (trx) => {
         const storedCode = await trx.emailVerificationCode.findUnique({
             where: {
@@ -76,6 +86,8 @@ export async function resendEmailVerificationCode() {
             error: "Please log in to resend the email verification link.",
         };
     }
+    const resendLimit = await rateLimited(authRateLimits.email(requestIp(), user.email));
+    if (resendLimit) return { error: resendLimit };
     // get email verification code
     const verificationCode = await generateEmailVerificationCode(
         user.id,
@@ -113,6 +125,8 @@ export async function resendEmailVerification() {
             error: "Please log in to resend the email verification link.",
         };
     }
+    const resendLimit = await rateLimited(authRateLimits.email(requestIp(), user.email));
+    if (resendLimit) return { error: resendLimit };
     // send email verification link
     const verificationToken = await generateEmailVerificationToken(
         user.id,
@@ -179,6 +193,8 @@ export async function resetPassword(formData: FormData, token: string) {
 export async function sendPasswordResetEmail(formData: FormData) {
     "use server";
     const email = formData.get("email") as string;
+    const resetLimit = await rateLimited(authRateLimits.email(requestIp(), String(email ?? "")));
+    if (resetLimit) return { error: resetLimit };
     try {
         const storedUser = await prisma.user.findUnique({
             where: {
@@ -288,6 +304,9 @@ export async function signout(): Promise<ActionResult> {
 
 export async function signup(formData: FormData): Promise<ActionResult> {
     "use server";
+    // Checked first, before the expensive password hash.
+    const signUpLimit = await rateLimited(authRateLimits.signUp(requestIp()));
+    if (signUpLimit) return { error: signUpLimit };
     const email = formData.get("email") as string;
     const firstName = formData.get("firstName") as string;
     const lastName = formData.get("lastName") as string;
@@ -397,6 +416,8 @@ export async function signin(formData: FormData): Promise<ActionResult> {
     "use server";
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
+    const signInLimit = await rateLimited(authRateLimits.signIn(requestIp(), String(email ?? "")));
+    if (signInLimit) return { error: signInLimit };
     const existingUser = await prisma.user.findUnique({
         where: {
             email,

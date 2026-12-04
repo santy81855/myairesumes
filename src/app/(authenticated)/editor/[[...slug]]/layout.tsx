@@ -1,11 +1,10 @@
+import { getResume, getCoverLetter } from "@/lib/data";
 import type { Metadata } from "next";
 import styles from "./layout.module.css";
 import Navbar from "@/components/nav/Navbar";
 import { validateRequest } from "@/features/authentication/lib/auth";
 import {
     AddSectionModal,
-    getResume,
-    getCoverLetter,
     SideMenu,
     TitleBar,
     SubTitleBar,

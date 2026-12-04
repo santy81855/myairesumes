@@ -2,9 +2,22 @@
 import { prisma } from "@/lib/prisma";
 import { revalidateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { requireDbUser } from "@/lib/session";
+
+const R2_PUBLIC_URL = "https://r2.myresumehero.com/";
+
+/** Profile pictures must be the user's own upload (or the image they already have). */
+const isAllowedImageUrl = (url: unknown, user: { id: string; imageUrl: string }) =>
+    url === "" ||
+    url === user.imageUrl ||
+    (typeof url === "string" &&
+        url.startsWith(R2_PUBLIC_URL + user.id + "-") &&
+        /^\d+$/.test(url.slice((R2_PUBLIC_URL + user.id + "-").length)));
 
 export const initializeUserBasicInfo = async (user: any) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     const { firstName, lastName, email, imageUrl } = user;
     const first = firstName;
     const last = lastName;
@@ -56,7 +69,12 @@ export const updateUserNameInfo = async (
     updatedImage: boolean
 ) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     const { id, numImageUploads } = user;
+    if (!isAllowedImageUrl(url, user)) {
+        return { error: "That image could not be used. Please upload it again." };
+    }
     const first = formData.get("firstName");
     const last = formData.get("lastName");
     const image = formData.get("image");
@@ -88,6 +106,8 @@ export const updateUserNameInfo = async (
 
 export const updateUserContactInfo = async (user: any, formData: any) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     const { id } = user;
     const email = formData.get("email");
     const phone = formData.get("phone");
@@ -119,6 +139,8 @@ export const removeUserEducationInfo = async (
     educationId: number
 ) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     if (educationId < 0) {
         return {
             error: "An unknown error occurred. Please try again.",
@@ -162,6 +184,8 @@ export const updateUserEducationInfo = async (
     formData: any
 ) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     if (educationId < 0) {
         return {
             error: "An unknown error occurred. Please try again.",
@@ -211,6 +235,8 @@ export const updateUserEducationInfo = async (
 
 export const addUserEducationInfo = async (user: any, formData: any) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     const { id } = user;
     const schoolName = formData.get("schoolName");
     const degreeType = formData.get("degreeType");
@@ -255,6 +281,8 @@ export const addUserEducationInfo = async (user: any, formData: any) => {
 
 export const removeUserWorkInfo = async (user: any, workId: number) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     if (workId < 0) {
         return {
             error: "An unknown error occurred. Please try again.",
@@ -294,6 +322,8 @@ export const removeUserWorkInfo = async (user: any, workId: number) => {
 
 export const addUserSkillInfo = async (user: any, formData: any) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     const { id } = user;
     const skill = formData.get("skill");
     if (user.basicInfo.skills) var skills = user.basicInfo.skills;
@@ -328,6 +358,8 @@ export const addUserSkillInfo = async (user: any, formData: any) => {
 
 export const removeUserSkillInfo = async (user: any, skillId: number) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     if (skillId < 0) {
         return {
             error: "An unknown error occurred. Please try again.",
@@ -371,6 +403,8 @@ export const updateUserSkillInfo = async (
     formData: any
 ) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     if (skillId < 0) {
         return {
             error: "An unknown error occurred. Please try again.",
@@ -408,6 +442,8 @@ export const updateUserSkillInfo = async (
 
 export const addUserProjectInfo = async (user: any, formData: any) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     const { id } = user;
     const title = formData.get("title");
     const link = formData.get("link");
@@ -460,6 +496,8 @@ export const updateUserProjectInfo = async (
     formData: any
 ) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     if (projectId < 0) {
         return {
             error: "An unknown error occurred. Please try again.",
@@ -511,6 +549,8 @@ export const updateUserProjectInfo = async (
 
 export const removeUserProjectInfo = async (user: any, projectId: number) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     if (projectId < 0) {
         return {
             error: "An unknown error occurred. Please try again.",
@@ -554,6 +594,8 @@ export const updateUserWorkInfo = async (
     formData: any
 ) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     if (workId < 0) {
         return {
             error: "An unknown error occurred. Please try again.",
@@ -611,6 +653,8 @@ export const updateUserWorkInfo = async (
 
 export const addUserWorkInfo = async (user: any, formData: any) => {
     "use server";
+    // The client-supplied user is ignored: act only on the signed-in user.
+    user = await requireDbUser();
     const { id } = user;
     const company = formData.get("company");
     const position = formData.get("position");

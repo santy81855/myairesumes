@@ -1,3 +1,4 @@
+import { getAllUserJobs, getAllUserResumes, getAllUserCoverLetters } from "@/lib/data";
 import styles from "./page.module.css";
 import { validateRequest } from "@/features/authentication/lib/auth";
 import { getUser } from "@/lib/user";
@@ -23,9 +24,6 @@ import CreateCoverLetterModal from "@/components/modals/document/create-cover-le
 import CreateJobModal from "@/components/modals/document/create-job/CreateJobModal";
 import { UpdateUrl } from "@/lib/updateUrl";
 import {
-    getAllUserJobs,
-    getAllUserResumes,
-    getAllUserCoverLetters,
 } from "@/features/editor";
 
 const Page = async ({

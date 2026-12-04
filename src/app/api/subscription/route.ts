@@ -1,31 +1,13 @@
-import { prisma } from "@/lib/prisma";
+import { validateRequest } from "@/features/authentication/lib/auth";
+import * as data from "@/lib/data";
 
-export async function GET(request: Request) {
-    const { searchParams } = new URL(request.url);
-    const userId = searchParams.get("userId");
-    if (!userId) {
-        return new Response(JSON.stringify({ error: "No userId provided" }), {
-            status: 400,
-        });
-    }
-    try {
-        const subscription = await prisma.subscription.findFirst({
-            where: {
-                userId,
-            },
-        });
-        if (!subscription) {
-            return new Response(
-                JSON.stringify({
-                    error: "No subscription found for this user",
-                }),
-                { status: 404 }
-            );
-        }
-        return new Response(JSON.stringify(subscription), { status: 200 });
-    } catch (error: unknown) {
-        return new Response(JSON.stringify({ error: "An error occurred" }), {
-            status: 500,
-        });
-    }
+export const dynamic = "force-dynamic";
+
+const json = (body: unknown, status = 200) => Response.json(body, { status });
+
+export async function GET() {
+    const { user } = await validateRequest();
+    if (!user) return json({ error: "Unauthorized" }, 401);
+    const subscription = await data.getSubscription(user.id);
+    return subscription ? json(subscription) : json({ error: "No subscription found for this user" }, 404);
 }

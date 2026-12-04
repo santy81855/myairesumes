@@ -131,3 +131,13 @@ model CoverLetter {
 
     @@index([userId])
 }
+
+// One row per rate-limited request (AI generations, sign-in attempts, emails).
+// Rows older than two days are deleted opportunistically by src/lib/rateLimit.ts.
+model RateLimitHit {
+    id        String   @id @default(cuid())
+    key       String
+    createdAt DateTime @default(now())
+
+    @@index([key, createdAt])
+}

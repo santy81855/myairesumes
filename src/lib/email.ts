@@ -1,22 +1,29 @@
+// Server-only email sending. Not a server action: callers must decide who may receive mail.
+import { AuthEmailDataType } from "@/features/authentication";
 import { EmailVerificationTemplate } from "@/components/email-templates/email-verification-template/EmailTemplate";
+import { EmailVerificationCodeTemplate } from "@/components/email-templates/email-verification-code-template/EmailTemplate";
 import { PasswordResetTemplate } from "@/components/email-templates/password-reset-template/EmailTemplate";
 import { FailedPaymentTemplate } from "@/components/email-templates/payment-failed-template/EmailTemplate";
-import { EmailVerificationCodeTemplate } from "@/components/email-templates/email-verification-code-template/EmailTemplate";
+import { GeneralMessageTemplate } from "@/components/email-templates/general-message-template/EmailTemplate";
 import { Resend } from "resend";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
-export async function POST(request: Request) {
+export async function send(data: AuthEmailDataType) {
+    const { email, firstName, lastName, subject, type } = data;
+    const resend = new Resend(process.env.RESEND_API_KEY);
     try {
-        const body = await request.json();
-        //const { email, firstName, lastName, subject, url, type } = body;
-        const type = body.type;
-        const subject = body.subject;
-        const email = body.email;
         var template;
         var from = "";
+
+        if (type === "general-message") {
+            const content = data.content as string;
+            template = GeneralMessageTemplate({
+                email: email,
+                content: content,
+            });
+            from = "MyResumeHero <general-message@myresumehero.com>";
+        }
         if (type === "email-verification") {
-            const { firstName, lastName, url } = body;
+            const url = data.url as string;
             template = EmailVerificationTemplate({
                 firstName: firstName,
                 lastName: lastName,
@@ -25,7 +32,7 @@ export async function POST(request: Request) {
             from = "MyResumeHero <email-verification@myresumehero.com>";
         }
         if (type === "password-reset") {
-            const { firstName, lastName, url } = body;
+            const url = data.url as string;
             template = PasswordResetTemplate({
                 firstName: firstName,
                 lastName: lastName,
@@ -34,7 +41,6 @@ export async function POST(request: Request) {
             from = "MyResumeHero <password-reset@myresumehero.com>";
         }
         if (type === "failed-payment") {
-            const { firstName, lastName } = body;
             template = FailedPaymentTemplate({
                 firstName: firstName,
                 lastName: lastName,
@@ -42,7 +48,7 @@ export async function POST(request: Request) {
             from = "MyResumeHero <payments@myresumehero.com>";
         }
         if (type === "email-verification-code") {
-            const { firstName, lastName, code } = body;
+            const code = data.code as string;
             template = EmailVerificationCodeTemplate({
                 firstName: firstName,
                 lastName: lastName,
@@ -50,15 +56,18 @@ export async function POST(request: Request) {
             });
             from = "MyResumeHero <email-verification@myresumehero.com>";
         }
-        const data = await resend.emails.send({
+        const response = await resend.emails.send({
             from: from,
-            to: [email],
-            subject: subject,
+            to:
+                type === "general-message"
+                    ? "myresumeheroteam@gmail.com"
+                    : email,
+            subject: type === "general-message" ? "General Message - " + subject : subject,
             react: template,
             text: "",
         });
-        return Response.json(data);
+        return { success: "Email sent" };
     } catch (error) {
-        return Response.json({ error });
+        return { error: "Error sending emai" };
     }
 }
